@@ -81,3 +81,55 @@ def drop_duplicates(
 
     hasil = df.copy()
     return hasil.drop_duplicates(subset=subset, keep="first").reset_index(drop=True)
+
+AKSI_OUTLIER = ("remove", "cap")
+
+
+def handle_outliers(
+    df: pd.DataFrame, col: str, lower: float, upper: float, action: str
+) -> pd.DataFrame:
+    """Menangani outlier pada satu kolom numerik berdasarkan batas yang diberikan.
+
+    Batas ``lower``/``upper`` dihitung modul lain (IQR/z-score) dan bersifat
+    inklusif: nilai yang sama dengan batas tidak dianggap outlier. Nilai
+    kosong (NaN) tidak dianggap outlier dan dibiarkan apa adanya.
+
+    Args:
+        df: DataFrame sumber. Tidak diubah.
+        col: Nama kolom numerik yang ditangani.
+        lower: Batas bawah.
+        upper: Batas atas.
+        action: "remove" (hapus baris di luar [lower, upper]) atau
+            "cap" (potong nilai ke batas terdekat).
+
+    Returns:
+        DataFrame baru. Untuk "remove", indeks di-reset.
+
+    Raises:
+        KeyError: Kolom tidak ada di DataFrame.
+        ValueError: Aksi tidak dikenal, kolom bukan numerik, atau
+            ``lower`` lebih besar dari ``upper``.
+    """
+    if col not in df.columns:
+        raise KeyError(f"Kolom '{col}' tidak ditemukan di data")
+    if action not in AKSI_OUTLIER:
+        raise ValueError(
+            f"Aksi '{action}' tidak dikenal, pilih salah satu: "
+            + ", ".join(AKSI_OUTLIER)
+        )
+    if not is_numeric_dtype(df[col]):
+        raise ValueError(f"Kolom '{col}' bukan numerik, outlier tidak bisa ditangani")
+    if lower > upper:
+        raise ValueError(
+            f"Batas bawah ({lower}) lebih besar dari batas atas ({upper})"
+        )
+
+    hasil = df.copy()
+
+    if action == "remove":
+        nilai = hasil[col]
+        di_luar = ((nilai < lower) | (nilai > upper)).fillna(False)
+        return hasil[~di_luar].reset_index(drop=True)
+
+    hasil[col] = hasil[col].clip(lower=lower, upper=upper)
+    return hasil

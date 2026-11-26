@@ -2,7 +2,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from src.cleaner import drop_duplicates, impute
+from src.cleaner import drop_duplicates, handle_outliers, impute
 
 
 @pytest.fixture
@@ -113,3 +113,72 @@ def test_drop_duplicates_input_tidak_berubah(df_duplikat, subset):
     cadangan = df_duplikat.copy()
     drop_duplicates(df_duplikat, subset=subset)
     pd.testing.assert_frame_equal(df_duplikat, cadangan)
+    
+@pytest.fixture
+def df_outlier() -> pd.DataFrame:
+    return pd.DataFrame(
+        {
+            "harga": [-50.0, 10.0, np.nan, 20.0, 30.0, 500.0],
+            "kota": ["A", "B", "C", "D", "E", "F"],
+        }
+    )
+
+
+def test_handle_outliers_remove(df_outlier):
+    hasil = handle_outliers(df_outlier, "harga", 0, 100, "remove")
+    assert hasil["kota"].tolist() == ["B", "C", "D", "E"]
+    assert list(hasil.index) == [0, 1, 2, 3]
+
+
+def test_handle_outliers_cap(df_outlier):
+    hasil = handle_outliers(df_outlier, "harga", 0, 100, "cap")
+    assert len(hasil) == len(df_outlier)
+    assert hasil.loc[0, "harga"] == 0
+    assert hasil.loc[5, "harga"] == 100
+    assert hasil.loc[1, "harga"] == 10
+
+
+@pytest.mark.parametrize("action", ["remove", "cap"])
+def test_handle_outliers_nan_dibiarkan(df_outlier, action):
+    hasil = handle_outliers(df_outlier, "harga", 0, 100, action)
+    assert hasil["harga"].isna().sum() == 1
+
+
+def test_handle_outliers_batas_inklusif():
+    df = pd.DataFrame({"x": [0.0, 50.0, 100.0]})
+    hasil = handle_outliers(df, "x", 0, 100, "remove")
+    assert len(hasil) == 3
+
+
+def test_handle_outliers_remove_nullable_int():
+    df = pd.DataFrame({"x": pd.array([1, None, 100], dtype="Int64")})
+    hasil = handle_outliers(df, "x", 0, 50, "remove")
+    assert len(hasil) == 2
+    assert hasil["x"].isna().sum() == 1
+
+
+def test_handle_outliers_lower_lebih_besar(df_outlier):
+    with pytest.raises(ValueError, match="lebih besar"):
+        handle_outliers(df_outlier, "harga", 100, 0, "cap")
+
+
+def test_handle_outliers_kolom_bukan_numerik(df_outlier):
+    with pytest.raises(ValueError, match="bukan numerik"):
+        handle_outliers(df_outlier, "kota", 0, 100, "remove")
+
+
+def test_handle_outliers_aksi_tidak_dikenal(df_outlier):
+    with pytest.raises(ValueError, match="tidak dikenal"):
+        handle_outliers(df_outlier, "harga", 0, 100, "hapus")
+
+
+def test_handle_outliers_kolom_tidak_ada(df_outlier):
+    with pytest.raises(KeyError, match="tidak ditemukan"):
+        handle_outliers(df_outlier, "gaji", 0, 100, "cap")
+
+
+@pytest.mark.parametrize("action", ["remove", "cap"])
+def test_handle_outliers_input_tidak_berubah(df_outlier, action):
+    cadangan = df_outlier.copy()
+    handle_outliers(df_outlier, "harga", 0, 100, action)
+    pd.testing.assert_frame_equal(df_outlier, cadangan)
