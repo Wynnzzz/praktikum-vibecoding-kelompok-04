@@ -52,3 +52,32 @@ def impute(df: pd.DataFrame, col: str, strategy: str) -> pd.DataFrame:
 
     hasil[col] = hasil[col].fillna(nilai)
     return hasil
+
+def drop_duplicates(
+    df: pd.DataFrame, subset: list[str] | None = None
+) -> pd.DataFrame:
+    """Menghapus baris duplikat dan mempertahankan kemunculan pertama.
+
+    Args:
+        df: DataFrame sumber. Tidak diubah.
+        subset: Daftar nama kolom acuan duplikat. ``None`` berarti
+            seluruh kolom dibandingkan.
+
+    Returns:
+        DataFrame baru tanpa baris duplikat, dengan indeks di-reset.
+
+    Raises:
+        KeyError: Ada kolom di ``subset`` yang tidak ditemukan di data.
+    """
+    if isinstance(subset, str):
+        subset = [subset]
+    if subset is not None:
+        hilang = [c for c in subset if c not in df.columns]
+        if hilang:
+            raise KeyError(
+                "Kolom tidak ditemukan di data: "
+                + ", ".join(f"'{c}'" for c in hilang)
+            )
+
+    hasil = df.copy()
+    return hasil.drop_duplicates(subset=subset, keep="first").reset_index(drop=True)
