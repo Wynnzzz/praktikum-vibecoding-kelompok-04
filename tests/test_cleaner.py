@@ -2,7 +2,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from src.cleaner import impute
+from src.cleaner import drop_duplicates, impute
 
 
 @pytest.fixture
@@ -72,3 +72,44 @@ def test_input_tidak_berubah(df_kotor, col, strategy):
     cadangan = df_kotor.copy()
     impute(df_kotor, col, strategy)
     pd.testing.assert_frame_equal(df_kotor, cadangan)
+
+@pytest.fixture
+def df_duplikat() -> pd.DataFrame:
+    return pd.DataFrame(
+        {
+            "id": [1, 2, 2, 3, 3],
+            "nama": ["Ani", "Budi", "Budi", "Cici", "Caca"],
+        }
+    )
+
+
+def test_drop_duplicates_semua_kolom(df_duplikat):
+    hasil = drop_duplicates(df_duplikat)
+    assert len(hasil) == 4
+    assert list(hasil.index) == [0, 1, 2, 3]
+
+
+def test_drop_duplicates_subset_pertahankan_baris_pertama(df_duplikat):
+    hasil = drop_duplicates(df_duplikat, subset=["id"])
+    assert hasil["id"].tolist() == [1, 2, 3]
+    assert hasil.loc[2, "nama"] == "Cici"
+    assert list(hasil.index) == [0, 1, 2]
+
+
+def test_drop_duplicates_tanpa_duplikat():
+    df = pd.DataFrame({"a": [1, 2, 3]})
+    hasil = drop_duplicates(df)
+    pd.testing.assert_frame_equal(hasil, df)
+    assert hasil is not df
+
+
+def test_drop_duplicates_subset_kolom_tidak_ada(df_duplikat):
+    with pytest.raises(KeyError, match="'gaji'"):
+        drop_duplicates(df_duplikat, subset=["id", "gaji"])
+
+
+@pytest.mark.parametrize("subset", [None, ["id"]])
+def test_drop_duplicates_input_tidak_berubah(df_duplikat, subset):
+    cadangan = df_duplikat.copy()
+    drop_duplicates(df_duplikat, subset=subset)
+    pd.testing.assert_frame_equal(df_duplikat, cadangan)
