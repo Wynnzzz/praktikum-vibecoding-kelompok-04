@@ -9,6 +9,7 @@
 | 4 | 27 Nov 2026 | Marshaniswah | Gemini 4 Neon | Menyiapkan `requirements.txt` dipin + kerangka `app.py` stub (#3) | [lihat #4](#entri-4) | `requirements.txt` (6 paket) + `app.py` 7 bagian UI; peringatan `use_container_width` diperbaiki saat `AppTest` | Berhasil | Push `feat/marsha-setup`, buka PR review Berwyn (#3) |
 | 5 | 27 Nov 2026 | Marshaniswah | Gemini 4 Neon | Mengimplementasikan `src/loader.py` + 15 unit test (#10) | [lihat #5](#entri-5) | `load_file` + `LoadError` + 15 tes; 1 tes CSV satu kolom sempat gagal akibat `csv.Sniffer`, diperbaiki hingga 33/33 lulus | Berhasil sebagian | Perbaiki guard delimiter 1 kolom, push `feat/marsha-loader`, buka PR review Berwyn (#10) |
 | 6 | 27 Nov 2026 | Marshaniswah | Gemini 4 Neon | Memperbaiki 4 temuan review PR #35 pada `src/loader.py` + 5 tes regresi | [lihat #6](#entri-6) | Perbaikan `dtype=str` saat desimal koma, pemisah tunggal 1 kolom, `cp1252` sebelum `latin-1`, fallback delimiter header, update `SPEC.md` + 20 tes loader (38/38 lulus) | Berhasil | Push ke `feat/marsha-loader`, minta review ulang Berwyn di PR #35 |
+| 7 | 27 Nov 2026 | Marshaniswah | Gemini 4 Neon | Mengimplementasikan `src/history.py` (`Step`, `History`) + 9 unit test (#11) | [lihat #7](#entri-7) | `Step` + `History` (`apply`, `undo`, `to_log`, `to_pandas_script`) dan 9 tes pytest langsung lulus 47/47 di percobaan pertama | Berhasil | Push `feat/marsha-history`, buka PR review Naufal (#11) |
 
 ## Detail
 
@@ -247,5 +248,56 @@
 - **Modifikasi manual:** tidak ada perubahan tambahan setelah seluruh 38 tes dan uji 50.000 baris lulus.
 - **Tindak lanjut:** push commit perbaikan + `PROMPT_LOG.md` ke `feat/marsha-loader` dan balas review Berwyn di PR #35 untuk review ulang.
 - **Commit terkait:** `76f3fb9` fix: handle thousands-only decimals, single-column commas, and cp1252 in loader
+
+### Entri 7
+- **Tanggal:** 27 Nov 2026, 18.53 WIB
+- **Anggota:** Marshaniswah
+- **Alat LLM:** Gemini 4 Neon
+- **Teknik:** Role prompting, Context setting, Few-shot prompting, Constraint prompting, Output formatting
+- **Tujuan prompt:** mengimplementasikan `Step` dan `History` (`apply`, `undo`, `to_log`, `to_pandas_script`) di `src/history.py` beserta unit test `tests/test_history.py` sesuai kontrak `SPEC.md` dan Issue #11
+- **Prompt lengkap:**
+  ```
+  Kamu adalah senior Python developer yang ahli pandas dan clean architecture.
+
+  KONTEKS
+  Proyek Streamlit "Asisten Pembersihan Data". Modul src/history.py harus mengikuti
+  kontrak SPEC.md:
+  - Step(action, column, params, rows_before, rows_after, timestamp)
+  - History: apply(df, step) -> pd.DataFrame, undo() -> pd.DataFrame,
+    to_log() -> list[dict], to_pandas_script() -> str
+  Kontrak src/cleaner.py yang dipakai oleh History.apply:
+  - impute(df, col, strategy)
+  - drop_duplicates(df, subset=None)
+  - handle_outliers(df, col, lower, upper, action)
+  - standardize_text(df, col, lower=True, strip=True)
+  - convert_type(df, col, target) -> (df_baru, n_gagal)
+
+  CONTOH KELUARAN to_pandas_script()
+  Input langkah:
+  1) Step(action="impute", column="umur", params={"strategy": "median"})
+  2) Step(action="drop_duplicates", column=None, params={"subset": ["id"]})
+  Output skrip harus valid dijalankan ulang pada df awal dan menghasilkan
+  DataFrame yang sama persis.
+
+  BATASAN
+  - Python 3.12, pandas 3.1.1, tanpa library di luar stdlib & pandas.
+  - DILARANG mengimpor streamlit.
+  - Jangan mengubah df input (simpan salinan untuk undo).
+  - Jika aksi di apply() gagal (raise error), state History tidak boleh berubah.
+  - Jika undo() dipanggil saat riwayat kosong, raise IndexError berbahasa Indonesia.
+  - Sertakan type hints dan docstring bahasa Indonesia.
+
+  FORMAT JAWABAN
+  Berikan hanya isi src/history.py dan tests/test_history.py (minimal uji apply,
+  undo, undo saat kosong, aksi gagal tidak merusak state, to_log, dan eksekusi
+  skrip hasil to_pandas_script menghasilkan DataFrame identik).
+  ```
+- **Ringkasan respons:** LLM menulis `src/history.py` (`Step` dataclass + `History` dengan `apply`, `undo`, `to_log`, `to_pandas_script`, dispatch dinamis ke `src.cleaner` serta opsi injeksi `cleaner_funcs`, atomik saat aksi gagal, tanpa impor `streamlit`) dan `tests/test_history.py` (9 unit test mencakup seluruh kontrak, undo kosong, aksi gagal tidak merusak state, eksekusi skrip reproduksi `pd.testing.assert_frame_equal`, serta simulasi 3 aksi cleaner lain). Hasil `python -m pytest -v`: 47 passed dalam 3,42 detik pada percobaan pertama.
+- **Hasil:** Berhasil
+- **Analisis error (jika ada):** tidak ada error. Dibanding prompt singkat pada Entri 5, menyertakan kontrak lengkap, contoh keluaran skrip reproduksi, dan daftar batasan edge case sejak awal membuat kode langsung lolos seluruh tes tanpa perbaikan ulang.
+- **Modifikasi manual:** tidak ada; seluruh kode dan 9 tes langsung lulus.
+- **Tindak lanjut:** commit `PROMPT_LOG.md`, push branch `feat/marsha-history`, dan buka PR ke `main` dengan `Closes #11` (reviewer: Naufal).
+- **Commit terkait:** `8745f7d` feat: add step history with undo and pandas script export
+
 
 
