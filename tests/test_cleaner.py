@@ -2,7 +2,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from src.cleaner import drop_duplicates, handle_outliers, impute
+from src.cleaner import drop_duplicates, handle_outliers, impute, standardize_text
 
 
 @pytest.fixture
@@ -182,3 +182,64 @@ def test_handle_outliers_input_tidak_berubah(df_outlier, action):
     cadangan = df_outlier.copy()
     handle_outliers(df_outlier, "harga", 0, 100, action)
     pd.testing.assert_frame_equal(df_outlier, cadangan)
+    
+@pytest.fixture
+def df_teks() -> pd.DataFrame:
+    return pd.DataFrame(
+        {
+            "kota": ["  JAKARTA ", "Jakarta   Selatan", None, np.nan, 123],
+            "id": [1, 2, 3, 4, 5],
+        }
+    )
+
+
+def test_standardize_text_huruf_kecil_dan_strip(df_teks):
+    hasil = standardize_text(df_teks, "kota")
+    assert hasil.loc[0, "kota"] == "jakarta"
+
+
+def test_standardize_text_spasi_ganda_jadi_satu(df_teks):
+    hasil = standardize_text(df_teks, "kota")
+    assert hasil.loc[1, "kota"] == "jakarta selatan"
+
+
+def test_standardize_text_nan_tetap_nan(df_teks):
+    hasil = standardize_text(df_teks, "kota")
+    assert pd.isna(hasil.loc[2, "kota"])
+    assert pd.isna(hasil.loc[3, "kota"])
+    assert "nan" not in hasil["kota"].dropna().tolist()
+
+
+def test_standardize_text_angka_jadi_teks(df_teks):
+    hasil = standardize_text(df_teks, "kota")
+    assert hasil.loc[4, "kota"] == "123"
+
+
+def test_standardize_text_kolom_float_bulat_tanpa_titik_nol():
+    df = pd.DataFrame({"kode": [123.0, np.nan]})
+    hasil = standardize_text(df, "kode")
+    assert hasil.loc[0, "kode"] == "123"
+    assert pd.isna(hasil.loc[1, "kode"])
+
+
+def test_standardize_text_lower_false(df_teks):
+    hasil = standardize_text(df_teks, "kota", lower=False)
+    assert hasil.loc[0, "kota"] == "JAKARTA"
+
+
+def test_standardize_text_strip_false():
+    df = pd.DataFrame({"kota": ["  Jakarta   Selatan "]})
+    hasil = standardize_text(df, "kota", strip=False)
+    assert hasil.loc[0, "kota"] == "  jakarta selatan "
+
+
+def test_standardize_text_kolom_tidak_ada(df_teks):
+    with pytest.raises(KeyError, match="tidak ditemukan"):
+        standardize_text(df_teks, "provinsi")
+
+
+@pytest.mark.parametrize("lower, strip", [(True, True), (False, False)])
+def test_standardize_text_input_tidak_berubah(df_teks, lower, strip):
+    cadangan = df_teks.copy()
+    standardize_text(df_teks, "kota", lower=lower, strip=strip)
+    pd.testing.assert_frame_equal(df_teks, cadangan)

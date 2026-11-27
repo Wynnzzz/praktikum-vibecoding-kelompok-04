@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import re
+
 import pandas as pd
 from pandas.api.types import is_numeric_dtype
 
@@ -133,3 +135,53 @@ def handle_outliers(
 
     hasil[col] = hasil[col].clip(lower=lower, upper=upper)
     return hasil
+
+_SPASI_DI_TENGAH = re.compile(r"(?<=\S)\s+(?=\S)")
+
+
+def _ke_teks(nilai: object) -> str:
+    """Mengubah satu nilai menjadi teks; float bulat ditulis tanpa ``.0``."""
+    if isinstance(nilai, float) and nilai.is_integer():
+        return str(int(nilai))
+    return str(nilai)
+
+
+def standardize_text(
+    df: pd.DataFrame, col: str, lower: bool = True, strip: bool = True
+) -> pd.DataFrame:
+    """Merapikan teks pada satu kolom.
+
+    Spasi ganda (termasuk tab/baris baru) di tengah teks selalu disatukan
+    menjadi satu spasi. Nilai non-teks (mis. angka) diubah menjadi teks;
+    nilai kosong (NaN/None) tetap kosong, bukan string ``"nan"``.
+
+    Args:
+        df: DataFrame sumber. Tidak diubah.
+        col: Nama kolom yang dirapikan.
+        lower: Jika ``True``, ubah ke huruf kecil.
+        strip: Jika ``True``, hapus spasi di awal dan akhir teks.
+
+    Returns:
+        DataFrame baru dengan kolom ``col`` berisi teks yang sudah rapi.
+
+    Raises:
+        KeyError: Kolom tidak ada di DataFrame.
+    """
+    if col not in df.columns:
+        raise KeyError(f"Kolom '{col}' tidak ditemukan di data")
+
+    hasil = df.copy()
+    seri = hasil[col].astype(object)
+    terisi = seri.notna()
+
+    teks = seri[terisi].map(_ke_teks)
+    if strip:
+        teks = teks.str.strip()
+    teks = teks.str.replace(_SPASI_DI_TENGAH, " ", regex=True)
+    if lower:
+        teks = teks.str.lower()
+
+    seri[terisi] = teks
+    hasil[col] = seri
+    return hasil
+

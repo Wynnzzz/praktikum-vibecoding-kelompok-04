@@ -8,6 +8,8 @@
 | 3 | 26 Nov 2026 | Berwyn | Claude | Membuat `handle_outliers` dengan rencana edge case dulu | [lihat #3](#entri-3) | Rencana 3 poin, lalu fungsi + 12 tes; bug NA pada kolom `Int64` ditemukan dan diperbaiki saat pengujian | Berhasil | Lanjut `standardize_text` (#8) |
 | 4 | 26 Nov 2026 | Marshaniswah | Gemini 4 Neon | Menyusun `SPEC.md` awal dari dokumen rencana & kontrak cleaner | [lihat #4](#entri-4) | `SPEC.md` lengkap 9 bagian sesuai kontrak cleaner terbaru | Berhasil | Merge via PR #28 setelah selesaikan konflik dengan PR #27 |
 | 5 | 27 Nov 2026 | Marshaniswah | Gemini 4 Neon | Menyiapkan `requirements.txt` dipin + kerangka `app.py` stub (#3) | [lihat #5](#entri-5) | `requirements.txt` (6 paket) + `app.py` 7 bagian UI; peringatan `use_container_width` diperbaiki saat `AppTest` | Berhasil | Push `feat/marsha-setup`, buka PR review Berwyn (#3) |
+| 6 | 27 Nov 2026 | Berwyn | Claude (chat baru) | Baseline: prompt singkat `standardize_text` tanpa teknik | [lihat #6](#entri-6) | Fungsi lulus 5 contoh data `kota` di Colab, tanpa tes dan tanpa aturan tepi | Berhasil | Perbaiki dengan few-shot + constraint (Entri 7) |
+| 7 | 27 Nov 2026 | Berwyn | Claude | Perbaikan Entri 6: `standardize_text` dengan contoh wajib + tes | [lihat #7](#entri-7) | Fungsi + 10 tes pytest; perilaku `strip=False`, NaN, dan angka terkunci oleh tes | Berhasil | PR `Closes #8`; lanjut `convert_type` (#9) |
 
 ## Detail
 
@@ -306,3 +308,62 @@
 - **Modifikasi manual:** mengganti seluruh 6 pemanggilan `use_container_width=True` di `app.py` menjadi `width="stretch"`, lalu memverifikasi ulang `AppTest` (state kosong, data dimuat, dan klik aksi stub) serta `pytest` hingga nol error dan nol peringatan deprecation.
 - **Tindak lanjut:** commit `PROMPT_LOG.md`, push branch `feat/marsha-setup`, dan buka PR ke `main` dengan `Closes #3` (reviewer: Berwyn).
 - **Commit terkait:** `eee056c` feat: add pinned requirements and app.py skeleton with stubs
+
+### Entri 6
+- **Tanggal:** 27 Nov 2026
+- **Anggota:** Berwyn Izzut Taghyir
+- **Alat LLM:** Claude (chat baru tanpa konteks proyek)
+- **Teknik:** — (baseline tanpa teknik, sebagai pembanding Entri 7)
+- **Tujuan prompt:** melihat hasil LLM bila hanya diberi permintaan singkat tanpa contoh, batasan, maupun konteks proyek
+- **Prompt lengkap:**
+  ```
+  Buat fungsi standardize_text(df, col, lower=True, strip=True) di pandas
+  untuk merapikan teks.
+  ```
+- **Ringkasan respons:** (isi: ringkasan kode yang diberikan chat baru)
+
+  Diuji di Google Colab pada `pd.DataFrame({"kota": ["  JAKARTA ", "jakarta", "Jakarta   Selatan", None, 123]})`:
+  ```
+  Hasil:
+  ['jakarta', 'jakarta', 'jakarta selatan', <NA>, '123']
+  baris 0: OK   dapat='jakarta'  harapan='jakarta'
+  baris 1: OK   dapat='jakarta'  harapan='jakarta'
+  baris 2: OK   dapat='jakarta selatan'  harapan='jakarta selatan'
+  baris 3: OK   dapat=<NA>  harapan=None
+  baris 4: OK   dapat='123'  harapan='123'
+  Input tidak berubah: True
+  Hasil objek baru  : True
+  ```
+- **Hasil:** Berhasil (5/5 contoh sesuai harapan, input tidak berubah)
+- **Analisis error (jika ada):** tidak ada error pada data uji. Namun prompt tidak menyebut perilaku `strip=False`, angka di kolom float (`123.0`), kolom yang tidak ada, maupun gaya `src/cleaner.py`, dan respons tidak menyertakan tes. Jadi hasil yang benar ini belum terkunci: perilaku di luar 5 contoh tadi belum diketahui. Nilai kosong muncul sebagai `<NA>` (tipe string pandas), bukan `NaN` seperti fungsi cleaner lain.
+- **Modifikasi manual:** tidak ada; kode hanya diuji di Colab, tidak dimasukkan ke repo
+- **Tindak lanjut:** tulis ulang prompt dengan contoh input → output wajib, aturan `lower=False`/`strip=False`, dan permintaan tes (Entri 7)
+- **Commit terkait:** — (tidak di-commit; hanya pembanding)
+
+### Entri 7
+- **Tanggal:** 27 Nov 2026
+- **Anggota:** Berwyn Izzut Taghyir
+- **Alat LLM:** Claude (Claude Code, model Opus 5.5)
+- **Teknik:** Few-shot, Constraint prompting, Context setting
+- **Tujuan prompt:** memperbaiki prompt Entri 6 agar perilaku `standardize_text` dikunci dengan contoh wajib dan tes pytest, sesuai gaya `src/cleaner.py`
+- **Prompt lengkap:**
+  ```
+  Tulis standardize_text(df, col, lower=True, strip=True) -> pd.DataFrame
+  untuk src/cleaner.py (fungsi murni, gaya sama dengan kode di bawah).
+
+  Contoh yang HARUS dipenuhi (lower=True, strip=True):
+    "  JAKARTA "          -> "jakarta"
+    "Jakarta   Selatan"   -> "jakarta selatan"   (spasi ganda jadi satu)
+    None / NaN            -> tetap NaN (bukan string "nan")
+    123 (angka)           -> "123"
+  Jika lower=False: "  JAKARTA " -> "JAKARTA".
+  Jika strip=False: spasi awal/akhir dibiarkan, tetapi spasi ganda di tengah tetap dirapikan.
+
+  Sertakan tes pytest untuk setiap contoh di atas.
+  ```
+- **Ringkasan respons:** LLM menulis `standardize_text` (validasi kolom dengan `KeyError`, `df.copy()`, nilai kosong tetap NaN, regex `(?<=\S)\s+(?=\S)` untuk merapikan spasi di tengah teks tanpa menyentuh spasi awal/akhir saat `strip=False`) dan helper `_ke_teks` agar angka di kolom float (`123.0`) menjadi `"123"`. LLM juga menulis 10 tes pytest: satu untuk tiap contoh wajib, kolom float bulat, `lower=False`, `strip=False`, kolom tidak ada, dan input tidak berubah. Hasil `python -m pytest tests/test_cleaner.py`: 40 passed; 50.000 baris diproses dalam ±0,04 detik.
+- **Hasil:** Berhasil
+- **Analisis error (jika ada):** prompt menyebut "kode di bawah", tetapi kodenya tidak ikut terkirim; LLM mengambil gaya dari `src/cleaner.py` yang sudah ada di repo. **Perbandingan dengan Entri 6:** pada 5 contoh data `kota`, kedua versi sama-sama benar. Bedanya, prompt 6 hanya menghasilkan fungsi tanpa jaminan. Prompt 7 (few-shot + constraint) membuat perilaku tepi dinyatakan eksplisit dan diuji: `strip=False`, angka float, kolom tidak ada, input tidak berubah. Prompt 7 juga membuat NaN konsisten dengan fungsi cleaner lain.
+- **Modifikasi manual:** tidak ada; kode dan tes ditempel apa adanya (hanya beda baris kosong)
+- **Tindak lanjut:** commit di `feat/berwyn-standardize-text`, PR ke `main` dengan `Closes #8`; lanjut `convert_type` (#9)
+- **Commit terkait:** (isi setelah commit)
