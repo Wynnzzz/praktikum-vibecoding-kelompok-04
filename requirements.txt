@@ -1,0 +1,8 @@
+streamlit==1.67.0
+pandas==3.1.1
+numpy==2.5.5
+openpyxl==3.1.5
+pytest==9.2.0
+
+# Opsional (untuk fitur saran pembersihan dari LLM via .env)
+python-dotenv==1.2.4
