@@ -13,8 +13,9 @@ from typing import Any
 import pandas as pd
 
 EKSTENSI_DIDUKUNG = (".csv", ".xlsx")
-URUTAN_ENCODING = ("utf-8", "utf-8-sig", "latin-1")
+URUTAN_ENCODING = ("utf-8", "cp1252", "latin-1")
 DELIMITER_UMUM = (",", ";", "\t", "|")
+PEMISAH_CADANGAN_TUNGGAL = ("\x1f", "\x1e", "\x1d", "\x1c", "\x00")
 
 # Pola angka format Indonesia: ribuan memakai titik (3 digit), desimal memakai koma.
 _POLA_ANGKA_ID = re.compile(
@@ -60,7 +61,11 @@ def _baca_bytes(file: Any, filename: str) -> bytes:
 
 
 def _decode_csv(raw_bytes: bytes, filename: str, encoding: str | None) -> str:
-    """Mendekode bytes CSV memakai encoding eksplisit atau fallback bertahap."""
+    """Mendekode bytes CSV memakai encoding eksplisit atau fallback bertahap.
+
+    Urutan otomatis: BOM UTF-8 (``utf-8-sig``) → ``utf-8`` → ``cp1252``
+    (Windows-1252) → ``latin-1``.
+    """
     if encoding is not None:
         try:
             return raw_bytes.decode(encoding)
@@ -76,24 +81,40 @@ def _decode_csv(raw_bytes: bytes, filename: str, encoding: str | None) -> str:
         except UnicodeDecodeError:
             pass
 
-    for enc in URUTAN_ENCODING:
+    for enc in ("utf-8", "cp1252"):
         try:
             return raw_bytes.decode(enc)
         except UnicodeDecodeError:
             continue
 
-    raise LoadError(
-        f"Gagal mengenali encoding file '{filename}'. "
-        "Coba simpan ulang file dalam UTF-8 atau tentukan encoding secara manual."
-    )
+    # latin-1 memetakan seluruh byte 0x00–0xFF sehingga selalu berhasil sebagai fallback terakhir.
+    return raw_bytes.decode("latin-1")
+
+
+def _pilih_delimiter_header(baris_header: str) -> str | None:
+    """Memilih delimiter umum yang paling sering muncul pada baris header."""
+    kandidat = [
+        (baris_header.count(d), d) for d in DELIMITER_UMUM if d in baris_header
+    ]
+    if not kandidat:
+        return None
+    return max(kandidat, key=lambda item: item[0])[1]
+
+
+def _cari_pemisah_tunggal(teks: str) -> str:
+    """Mencari karakter pemisah kontrol yang tidak muncul di teks untuk CSV 1 kolom."""
+    for karakter in PEMISAH_CADANGAN_TUNGGAL:
+        if karakter not in teks:
+            return karakter
+    return "\x1f"
 
 
 def _konversi_ribuan_desimal_koma(df: pd.DataFrame) -> pd.DataFrame:
     """Mengonversi kolom teks yang seluruh nilai non-kosongnya angka format Indonesia.
 
-    Contoh: ``"1.234,5"`` dan ``"25,5"`` menjadi numerik (``1234.5``, ``25.5``),
-    tanpa mengubah kolom tanggal bertitik seperti ``"27.11.2026"`` atau kolom
-    bertipe campuran (yang ditangani terpisah oleh ``convert_type``).
+    Contoh: ``"1.000"``, ``"1.234,5"``, ``"2,5"``, dan ``"-1.234,5"`` menjadi
+    numerik, tanpa mengubah kolom tanggal bertitik seperti ``"27.11.2026"`` atau
+    kolom bertipe campuran (yang ditangani terpisah oleh ``convert_type``).
     """
     hasil = df.copy()
     for col in hasil.columns:
@@ -108,8 +129,7 @@ def _konversi_ribuan_desimal_koma(df: pd.DataFrame) -> pd.DataFrame:
 
         if non_kosong.map(lambda v: bool(_POLA_ANGKA_ID.match(v))).all():
             bersih = (
-                seri.astype("string")
-                .str.strip()
+                seri.str.strip()
                 .str.replace(".", "", regex=False)
                 .str.replace(",", ".", regex=False)
             )
@@ -131,7 +151,12 @@ def _muat_csv(
         raise LoadError(f"File '{filename}' kosong atau tidak berisi data.")
 
     desimal = decimal if decimal is not None else "."
-    read_kwargs: dict[str, Any] = {"decimal": desimal}
+    # Saat desimal koma, baca sebagai string dulu agar format asli ("1.000", "2,5")
+    # tidak diubah sebagian oleh pandas sebelum _konversi_ribuan_desimal_koma.
+    if desimal == ",":
+        read_kwargs: dict[str, Any] = {"dtype": str}
+    else:
+        read_kwargs = {"decimal": desimal}
 
     try:
         if sep is None:
@@ -139,7 +164,8 @@ def _muat_csv(
                 (baris for baris in teks.splitlines() if baris.strip()),
                 "",
             )
-            if any(d in baris_header for d in DELIMITER_UMUM):
+            delimiter_fallback = _pilih_delimiter_header(baris_header)
+            if delimiter_fallback is not None:
                 try:
                     df = pd.read_csv(
                         io.StringIO(teks),
@@ -148,10 +174,21 @@ def _muat_csv(
                         **read_kwargs,
                     )
                 except (pd.errors.ParserError, csv.Error):
-                    df = pd.read_csv(io.StringIO(teks), sep=",", **read_kwargs)
+                    df = pd.read_csv(
+                        io.StringIO(teks),
+                        sep=delimiter_fallback,
+                        **read_kwargs,
+                    )
             else:
-                # CSV satu kolom: hindari csv.Sniffer menebak huruf sebagai delimiter
-                df = pd.read_csv(io.StringIO(teks), sep=",", **read_kwargs)
+                # CSV satu kolom: gunakan pemisah yang tidak muncul di data agar nilai
+                # berkoma ("1,5" atau "Budi, Ani") tidak terpecah menjadi kolom/index.
+                pemisah_tunggal = _cari_pemisah_tunggal(teks)
+                df = pd.read_csv(
+                    io.StringIO(teks),
+                    sep=pemisah_tunggal,
+                    engine="python",
+                    **read_kwargs,
+                )
         else:
             df = pd.read_csv(io.StringIO(teks), sep=sep, **read_kwargs)
     except pd.errors.EmptyDataError as exc:
@@ -202,11 +239,12 @@ def load_file(
         filename: Nama file beserta ekstensinya (digunakan untuk deteksi format
             dan pesan error).
         sep: Pemisah kolom CSV. Jika ``None``, dideteksi otomatis menggunakan
-            ``sep=None, engine="python"``.
+            ``sep=None, engine="python"`` dengan fallback delimiter terbanyak
+            di header (atau pembacaan 1 kolom utuh jika tanpa delimiter umum).
         decimal: Pemisah desimal CSV (mis. ``"."`` atau ``","``). Bawaan ``"."``
             bila ``None``.
-        encoding: Encoding CSV. Jika ``None``, dicoba bertahap dari
-            ``utf-8`` → ``utf-8-sig`` → ``latin-1``.
+        encoding: Encoding CSV. Jika ``None``, dicoba bertahap dari BOM UTF-8
+            (``utf-8-sig``) / ``utf-8`` → ``cp1252`` → ``latin-1``.
 
     Returns:
         ``pd.DataFrame`` hasil pembacaan dataset.

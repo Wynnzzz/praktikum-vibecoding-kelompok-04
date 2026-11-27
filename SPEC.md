@@ -127,7 +127,7 @@ Seluruh modul di dalam `src/` bersifat independen terhadap antarmuka (tidak meng
 - **Rahasia & `.env`:** Tidak boleh ada API key atau rahasia di repositori maupun riwayat commit. Konfigurasi rahasia (jika fitur opsional LLM dipakai) wajib memakai file `.env` yang dikecualikan di `.gitignore`, disertai template kosong pada `.env.example`.
 - **Integritas Data Asli:** Data asli (`df_original`) **tidak boleh ikut berubah**. Setiap fungsi di `src/cleaner.py` wajib berupa **fungsi murni** yang menyalin DataFrame (`df.copy()`) dan mengembalikan DataFrame baru tanpa memodifikasi input.
 - **Ketahanan Data Indonesia & Skala 50.000 Baris:**
-  - `loader.py` menangani fallback encoding (`utf-8` → `utf-8-sig` → `latin-1`), deteksi delimiter otomatis (termasuk `;`), dan opsi pemisah desimal koma (`,`).
+  - `loader.py` menangani fallback encoding (BOM `utf-8-sig` / `utf-8` → `cp1252` → `latin-1`), deteksi delimiter otomatis (termasuk `;`), dan opsi pemisah desimal koma (`,`).
   - Kolom bertipe campuran ditangani aman saat konversi (`errors="coerce"`) dengan melaporkan jumlah nilai yang gagal dikonversi (`n_gagal`).
   - Pratinjau UI dibatasi (`head(100)`) dan proses profiling memakai caching (`st.cache_data`) agar tetap lancar pada 50.000 baris.
 

@@ -49,8 +49,38 @@ def test_load_csv_semicolon_dan_desimal_koma() -> None:
     assert df["tanggal"].tolist() == ["27.11.2026", "28.11.2026"]
 
 
+def test_load_csv_ribuan_tanpa_desimal_tidak_mengecil() -> None:
+    isi = b"a;b\n1.000;x\n2.000;y\n"
+
+    df = load_file(io.BytesIO(isi), "ribuan.csv", decimal=",")
+
+    assert pd.api.types.is_numeric_dtype(df["a"])
+    assert df["a"].tolist() == [1000, 2000]
+    assert df["b"].tolist() == ["x", "y"]
+
+
+def test_load_csv_campuran_ribuan_dan_desimal_biasa() -> None:
+    isi = b"a;b\n1.234,5;x\n2,5;y\n-1.234,5;z\n+2,0;w\n"
+
+    df = load_file(io.BytesIO(isi), "campuran_harga.csv", decimal=",")
+
+    assert pd.api.types.is_numeric_dtype(df["a"])
+    assert df["a"].tolist() == pytest.approx([1234.5, 2.5, -1234.5, 2.0])
+
+
+def test_load_csv_cp1252_karakter_khusus() -> None:
+    isi = "produk,harga\nKopi \u2013 Toraja,50000\nTeh \u201cHijau\u201d,30000\n".encode(
+        "cp1252"
+    )
+
+    df = load_file(io.BytesIO(isi), "menu_cp1252.csv")
+
+    assert df["produk"].tolist() == ["Kopi – Toraja", "Teh “Hijau”"]
+
+
 def test_load_csv_latin1_fallback() -> None:
-    isi = "nama,tempat\nAndi,Caf\xe9 Nusantara\nRina,Kedai Kopi\n".encode("latin-1")
+    # Byte 0x81 tidak terdefinisi di cp1252 sehingga memaksa fallback ke latin-1
+    isi = "nama,tempat\nAndi,Caf\xe9 Nusantara\nRina,Kode\x81\n".encode("latin-1")
 
     df = load_file(io.BytesIO(isi), "menu_latin1.csv")
 
@@ -74,6 +104,27 @@ def test_load_csv_satu_kolom_sep_otomatis() -> None:
 
     assert list(df.columns) == ["kota"]
     assert df["kota"].tolist() == ["Bandung", "Surabaya"]
+
+
+def test_load_csv_satu_kolom_desimal_koma() -> None:
+    isi = b"harga\n1,5\n2,5\n"
+
+    df = load_file(io.BytesIO(isi), "satu_kolom_desimal.csv", decimal=",")
+
+    assert list(df.columns) == ["harga"]
+    assert list(df.index) == [0, 1]
+    assert pd.api.types.is_numeric_dtype(df["harga"])
+    assert df["harga"].tolist() == pytest.approx([1.5, 2.5])
+
+
+def test_load_csv_satu_kolom_teks_berkoma() -> None:
+    isi = b"nama\nBudi, Ani\nSiti, Eko\n"
+
+    df = load_file(io.BytesIO(isi), "satu_kolom_koma.csv")
+
+    assert list(df.columns) == ["nama"]
+    assert list(df.index) == [0, 1]
+    assert df["nama"].tolist() == ["Budi, Ani", "Siti, Eko"]
 
 
 def test_load_xlsx_normal() -> None:
