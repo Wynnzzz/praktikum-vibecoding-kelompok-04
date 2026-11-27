@@ -7,6 +7,8 @@
 | 2 | 26 Nov 2026 | Berwyn | Claude | Menambah `drop_duplicates` tanpa menulis ulang cleaner.py | [lihat #2](#entri-2) | Fungsi baru + 6 tes pytest, hanya bagian yang ditambahkan | Berhasil | Lanjut `handle_outliers` (#7) |
 | 3 | 26 Nov 2026 | Marshaniswah | Gemini 4 Neon | Menyusun `SPEC.md` awal dari dokumen rencana & kontrak cleaner | [lihat #3](#entri-3) | `SPEC.md` lengkap 9 bagian sesuai kontrak cleaner terbaru | Berhasil | Merge via PR #28 setelah selesaikan konflik dengan PR #27 |
 | 4 | 27 Nov 2026 | Marshaniswah | Gemini 4 Neon | Menyiapkan `requirements.txt` dipin + kerangka `app.py` stub (#3) | [lihat #4](#entri-4) | `requirements.txt` (6 paket) + `app.py` 7 bagian UI; peringatan `use_container_width` diperbaiki saat `AppTest` | Berhasil | Push `feat/marsha-setup`, buka PR review Berwyn (#3) |
+| 5 | 27 Nov 2026 | Marshaniswah | Gemini 4 Neon | Mengimplementasikan `src/loader.py` + 15 unit test (#10) | [lihat #5](#entri-5) | `load_file` + `LoadError` + 15 tes; 1 tes CSV satu kolom sempat gagal akibat `csv.Sniffer`, diperbaiki hingga 33/33 lulus | Berhasil sebagian | Perbaiki guard delimiter 1 kolom, push `feat/marsha-loader`, buka PR review Berwyn (#10) |
+| 6 | 27 Nov 2026 | Marshaniswah | Gemini 4 Neon | Memperbaiki 4 temuan review PR #35 pada `src/loader.py` + 5 tes regresi | [lihat #6](#entri-6) | Perbaikan `dtype=str` saat desimal koma, pemisah tunggal 1 kolom, `cp1252` sebelum `latin-1`, fallback delimiter header, update `SPEC.md` + 20 tes loader (38/38 lulus) | Berhasil | Push ke `feat/marsha-loader`, minta review ulang Berwyn di PR #35 |
 
 ## Detail
 
@@ -177,16 +179,73 @@
 - **Tanggal:** 27 Nov 2026, 13.54 WIB
 - **Anggota:** Marshaniswah
 - **Alat LLM:** Gemini 4 Neon
-- **Teknik:** Context setting, Iterative refinement
-- **Tujuan prompt:** mengerjakan Issue #3 (`requirements.txt` versi dipin + kerangka `app.py` dengan stub seluruh modul sesuai kontrak `SPEC.md`) dalam sesi agen yang sudah memuat konteks `SPEC.md`, rencana proyek, dan daftar Issue GitHub
+- **Teknik:** Prompt singkat (mengandalkan konteks sesi sebelumnya)
+- **Tujuan prompt:** mengerjakan Issue #3 (`requirements.txt` versi dipin + kerangka `app.py` dengan stub seluruh modul sesuai kontrak `SPEC.md`)
 - **Prompt lengkap:**
   ```
   03 dulu
   ```
-  *(Konteks sesi sebelumnya pada percakapan yang sama: hasil `gh issue view 3`, `SPEC.md`, `PROMPT_LOG.md`, dan dokumen rencana proyek Bagian 2.1–2.3.)*
-- **Ringkasan respons:** Agen mengecek versi paket di PyPI yang kompatibel lintas Python 3.11–3.15 (menyesuaikan `pandas==3.1.1` yang dipakai Berwyn), menulis `requirements.txt` versi dipin (`streamlit==1.67.0`, `pandas==3.1.1`, `numpy==2.5.5`, `openpyxl==3.1.5`, `pytest==9.2.0`, `python-dotenv==1.2.4`), serta membuat kerangka `app.py` 7 bagian UI dengan stub seluruh modul (`loader`, `profiler`, `cleaner`, `history`, `compare`) sesuai `SPEC.md`. Instalasi bersih di `.venv` berhasil tanpa konflik dan `pytest` lulus 18/18 tes.
+  *(Dikirim pada sesi yang sama setelah membaca `gh issue view 3`, `SPEC.md`, dan dokumen rencana proyek Bagian 2.1–2.3.)*
+- **Ringkasan respons:** LLM mengecek versi paket di PyPI yang kompatibel lintas Python 3.11–3.15 (menyesuaikan `pandas==3.1.1` yang dipakai Berwyn), menulis `requirements.txt` versi dipin (`streamlit==1.67.0`, `pandas==3.1.1`, `numpy==2.5.5`, `openpyxl==3.1.5`, `pytest==9.2.0`, `python-dotenv==1.2.4`), serta membuat kerangka `app.py` 7 bagian UI dengan stub seluruh modul (`loader`, `profiler`, `cleaner`, `history`, `compare`) sesuai `SPEC.md`. Instalasi bersih di `.venv` berhasil tanpa konflik dan `pytest` lulus 18/18 tes.
 - **Hasil:** Berhasil
-- **Analisis error (jika ada):** saat verifikasi `app.py` dengan Streamlit `AppTest`, muncul 2 temuan: (1) timeout default 3 detik pada cold start import pandas/streamlit di Windows (diatasi dengan `default_timeout=30`), dan (2) peringatan deprecation Streamlit 1.67 bahwa `use_container_width=True` akan dihapus dan harus diganti `width="stretch"`.
-- **Modifikasi manual:** mengganti seluruh 6 pemanggilan `use_container_width=True` di `app.py` menjadi `width="stretch"`, lalu memverifikasi ulang `AppTest` (state kosong, data dimuat, dan klik aksi stub) serta `pytest` hingga nol error dan nol peringatan deprecation.
+- **Analisis error (jika ada):** karena prompt sangat singkat tanpa batasan versi API Streamlit terbaru, `app.py` memakai `use_container_width=True` yang memunculkan peringatan deprecation di Streamlit 1.67 saat diverifikasi dengan `AppTest` (dan timeout default 3 detik pada cold start Windows diatasi dengan `default_timeout=30`).
+- **Modifikasi manual:** mengganti seluruh 6 pemanggilan `use_container_width=True` di `app.py` menjadi `width="stretch"`, lalu memverifikasi ulang `AppTest` dan `pytest` hingga nol error dan nol peringatan deprecation.
 - **Tindak lanjut:** commit `PROMPT_LOG.md`, push branch `feat/marsha-setup`, dan buka PR ke `main` dengan `Closes #3` (reviewer: Berwyn).
 - **Commit terkait:** `eee056c` feat: add pinned requirements and app.py skeleton with stubs
+
+### Entri 5
+- **Tanggal:** 27 Nov 2026, 14.26 WIB
+- **Anggota:** Marshaniswah
+- **Alat LLM:** Gemini 4 Neon
+- **Teknik:** Prompt singkat (mengandalkan konteks sesi sebelumnya)
+- **Tujuan prompt:** mengimplementasikan `load_file(file, filename, sep=None, decimal=None, encoding=None)` dan `LoadError` di `src/loader.py` beserta unit test `tests/test_loader.py` sesuai kontrak `SPEC.md` bagian 6 dan Issue #10
+- **Prompt lengkap:**
+  ```
+  lanjut issue ke #10
+  ```
+  *(Dikirim pada sesi yang sama setelah `SPEC.md` bagian 6 dan hasil `gh issue view 10` tersedia di konteks percakapan.)*
+- **Ringkasan respons:** LLM menulis `src/loader.py` (deteksi ekstensi `.csv`/`.xlsx` via `openpyxl`, fallback encoding `utf-8` → `utf-8-sig` dengan penanganan BOM → `latin-1`, deteksi delimiter otomatis `sep=None, engine="python"`, opsi desimal koma termasuk ribuan Indonesia `"1.234,5"` tanpa mengubah tanggal bertitik, dan `LoadError` untuk file kosong/rusak/format salah) serta 15 unit test di `tests/test_loader.py`. Pada run pertama 32/33 tes lulus dan 1 tes gagal (`test_load_csv_satu_kolom_sep_otomatis`). Setelah perbaikan guard delimiter, 33/33 tes lulus — namun review PR #35 (lihat Entri 6) menemukan 4 kasus edge case tambahan yang tidak tercakup tes awal.
+- **Hasil:** Berhasil sebagian (1 edge case gagal pada run pertama, dan 4 kasus data berubah diam-diam baru ditemukan saat review PR #35)
+- **Analisis error (jika ada):** pada CSV satu kolom (`kota\nBandung\nSurabaya\n`) tanpa karakter delimiter standar, `csv.Sniffer` yang dipakai `pd.read_csv(..., sep=None, engine="python")` keliru menebak huruf `'t'` sebagai delimiter sehingga header `"kota"` terpecah menjadi `['ko', 'a']`. Pelajaran: prompt singkat tanpa daftar edge case eksplisit melewatkan beberapa kasus format Indonesia dan CSV satu kolom berkoma (ditindaklanjuti di Entri 6).
+- **Modifikasi manual:** menambahkan pemeriksaan `DELIMITER_UMUM = (",", ";", "\t", "|")` pada baris header sebelum memakai `sep=None, engine="python"`.
+- **Tindak lanjut:** merge `origin/main` (PR #34) ke `feat/marsha-loader`, buka PR #35, lalu perbaiki temuan review di Entri 6.
+- **Commit terkait:** `d20cf1e` feat: implement csv and excel loader with encoding fallback
+
+### Entri 6
+- **Tanggal:** 27 Nov 2026, 14.47 WIB
+- **Anggota:** Marshaniswah
+- **Alat LLM:** Gemini 4 Neon
+- **Teknik:** Iterative refinement, Context setting, Few-shot prompting (menyertakan contoh input gagal & output yang diharapkan dari hasil review PR #35)
+- **Tujuan prompt:** memperbaiki 4 bug perubahan data diam-diam dan 2 catatan minor hasil review Berwyn pada PR #35 (`src/loader.py`, `tests/test_loader.py`, dan `SPEC.md`)
+- **Prompt lengkap:**
+  ```
+  Terima kasih, struktur loader dan tesnya sudah rapi. Sebelum merge, ada beberapa kasus yang membuat data berubah diam-diam tanpa error. Semua di bawah sudah saya coba langsung di branch feat/marsha-loader. Tes yang ada tetap lulus karena tidak mencakup kasus-kasus ini.
+  Perlu diperbaiki
+  1. Angka ribuan tanpa desimal terbaca 1000× lebih kecil (_muat_csv)
+  load_file(io.BytesIO(b"a;b\n1.000;x\n2.000;y\n"), "x.csv", decimal=",") # kolom a = [1.0, 2.0] (float64), seharusnya [1000, 2000]
+  read_csv(..., decimal=",") dengan engine python tetap mengurai "1.000" sebagai float bertitik desimal. Akibatnya kolom sudah numerik sebelum _konversi_ribuan_desimal_koma sempat jalan.
+  2. Kolom campuran ribuan dan desimal biasa tetap jadi teks (_konversi_ribuan_desimal_koma)
+  load_file(io.BytesIO(b"a;b\n1.234,5;x\n2,5;y\n"), "x.csv", decimal=",") # kolom a bertipe str: ['1.234,5', '2.5']
+  read_csv sudah mengubah "2,5" menjadi "2.5" di kolom object. "2.5" tidak cocok dengan _POLA_ANGKA_ID, sehingga syarat .all() gagal dan seluruh kolom dilewati. Kasus yang sama terjadi pada "-1.234,5" bersama "+2,0". Ini justru bentuk data harga yang paling umum.
+  Usulan untuk #1 dan #2: bila desimal == ",", baca CSV dengan dtype=str. Setelah itu _konversi_ribuan_desimal_koma melihat semua nilai dalam format aslinya. Tambahkan tes untuk kedua contoh di atas.
+  3. Fallback CSV satu kolom (sep=",") memecah nilai berkoma
+  load_file(io.BytesIO(b"harga\n1,5\n2,5\n"), "x.csv", decimal=",") # harga = [5, 5] dengan index 1, 2
+  load_file(io.BytesIO(b"nama\nBudi, Ani\n"), "x.csv") # nama = [' Ani'], "Budi" hilang menjadi index
+  Header hanya punya 1 field, sedangkan baris data punya 2 field. Pandas lalu menjadikan field pertama sebagai index. Usulan: untuk header tanpa delimiter umum, baca dengan index_col=False atau dengan pemisah yang tidak muncul di data, lalu tambahkan tes nilai berkoma.
+  4. File Windows-1252 terbaca sebagai latin-1, karakter rusak (URUTAN_ENCODING)
+  File cp1252 berisi "Kopi – Toraja" dimuat menjadi 'Kopi \x96 Toraja'. latin-1 selalu berhasil, tetapi byte 0x80–0x9F dipetakan ke karakter kontrol, bukan ke – “ ” ’ €. Padahal CSV hasil ekspor Excel di Windows umumnya memakai cp1252. Usulan: coba cp1252 sebelum latin-1 (rencana bagian 2.5 menyebut Windows-1252), lalu sesuaikan urutan di SPEC.md.
+  Catatan kecil (tidak memblokir)
+  Saat csv.Sniffer gagal, kode langsung kembali ke sep="," tanpa pemberitahuan. File bertitik koma bisa terbaca sebagai satu kolom gabungan. Lebih aman memilih delimiter dari DELIMITER_UMUM yang paling sering muncul di header.
+  utf-8-sig di dalam loop tidak pernah terpakai: kasus BOM sudah ditangani di atasnya, dan utf-8-sig hanya berhasil jika utf-8 juga berhasil. raise LoadError encoding di akhir juga tidak terjangkau karena latin-1 selalu berhasil.
+  Setelah poin 1–4 diperbaiki dan tesnya ditambahkan, saya review ulang.
+
+  perbaikin ini dulu ya yg pr35
+  ```
+- **Ringkasan respons:** LLM menerapkan seluruh 4 perbaikan wajib dan 2 catatan minor: (1–2) saat `desimal == ","`, `pd.read_csv` membaca dengan `dtype=str` agar format asli (`"1.000"`, `"1.234,5"`, `"2,5"`, `"-1.234,5"`, `"+2,0"`) utuh sebelum dikonversi oleh `_konversi_ribuan_desimal_koma`; (3) CSV satu kolom dibaca dengan karakter pemisah kontrol yang tidak muncul di teks (`\x1f`, dkk.) agar nilai berkoma (`"1,5"`, `"Budi, Ani"`) tidak terpecah atau masuk index; (4) urutan encoding otomatis diubah menjadi BOM `utf-8-sig` / `utf-8` → `cp1252` → `latin-1` (menghapus dead code `utf-8-sig` di loop & `LoadError` tak terjangkau) sekaligus memperbarui `SPEC.md`; (5) fallback saat `csv.Sniffer` gagal memilih delimiter terbanyak pada header. Ditambahkan 5 tes regresi baru di `tests/test_loader.py` (total 20 tes loader). Hasil `python -m pytest -v`: 38 passed dalam 4,34 detik; muat 50.000 baris selesai dalam 0,75 detik (`id: int64`, `harga: float64`).
+- **Hasil:** Berhasil
+- **Analisis error (jika ada):** keempat bug sebelumnya terjadi diam-diam karena `read_csv(..., decimal=",")` tetap mengubah sebagian angka sebelum konversi ribuan, fallback `sep=","` pada 1 kolom menggeser nilai sebelum koma ke index, dan `latin-1` selalu berhasil sehingga byte Windows-1252 (`0x80–0x9F`) berubah jadi karakter kontrol. Menyertakan contoh input gagal dan analisis akar penyebab pada prompt membuat perbaikan langsung tepat sasaran dalam satu iterasi.
+- **Modifikasi manual:** tidak ada perubahan tambahan setelah seluruh 38 tes dan uji 50.000 baris lulus.
+- **Tindak lanjut:** push commit perbaikan + `PROMPT_LOG.md` ke `feat/marsha-loader` dan balas review Berwyn di PR #35 untuk review ulang.
+- **Commit terkait:** `76f3fb9` fix: handle thousands-only decimals, single-column commas, and cp1252 in loader
+
+
