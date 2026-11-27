@@ -5,8 +5,8 @@
 |---|---|---|---|---|---|---|---|---|
 | 1 | 26 Nov 2026 | Berwyn | Claude | Membuat `impute` di cleaner.py + tes | [lihat #1](#entri-1) | `impute` sebagai fungsi murni + 12 tes pytest | Berhasil | Lanjut `drop_duplicates` |
 | 2 | 26 Nov 2026 | Berwyn | Claude | Menambah `drop_duplicates` tanpa menulis ulang cleaner.py | [lihat #2](#entri-2) | Fungsi baru + 6 tes pytest, hanya bagian yang ditambahkan | Berhasil | Lanjut `handle_outliers` (#7) |
-| 3 | 26 Nov 2026 | Marshaniswah | Gemini | Menyusun `SPEC.md` awal dari dokumen rencana & kontrak cleaner | [lihat #3](#entri-3) | `SPEC.md` lengkap 9 bagian sesuai kontrak cleaner terbaru | Berhasil | Merge via PR #28 setelah selesaikan konflik dengan PR #27 |
-| 4 | 27 Nov 2026 | Marshaniswah | Gemini | Menyiapkan `requirements.txt` dipin + kerangka `app.py` stub (#3) | [lihat #4](#entri-4) | `requirements.txt` (6 paket) + `app.py` 7 bagian UI; peringatan `use_container_width` diperbaiki saat `AppTest` | Berhasil | Push `feat/marsha-setup`, buka PR review Berwyn (#3) |
+| 3 | 26 Nov 2026 | Marshaniswah | Gemini 4 Neon | Menyusun `SPEC.md` awal dari dokumen rencana & kontrak cleaner | [lihat #3](#entri-3) | `SPEC.md` lengkap 9 bagian sesuai kontrak cleaner terbaru | Berhasil | Merge via PR #28 setelah selesaikan konflik dengan PR #27 |
+| 4 | 27 Nov 2026 | Marshaniswah | Gemini 4 Neon | Menyiapkan `requirements.txt` dipin + kerangka `app.py` stub (#3) | [lihat #4](#entri-4) | `requirements.txt` (6 paket) + `app.py` 7 bagian UI; peringatan `use_container_width` diperbaiki saat `AppTest` | Berhasil | Push `feat/marsha-setup`, buka PR review Berwyn (#3) |
 
 ## Detail
 
@@ -135,7 +135,7 @@
 ### Entri 3
 - **Tanggal:** 26 Nov 2026, 19.27 WIB
 - **Anggota:** Marshaniswah
-- **Alat LLM:** Gemini (Antigravity)
+- **Alat LLM:** Gemini 4 Neon
 - **Teknik:** Role prompting, Context setting, Constraint prompting, Output formatting
 - **Tujuan prompt:** menyusun `SPEC.md` lengkap 9 bagian untuk aplikasi Asisten Pembersihan Data berdasarkan Bagian 1.1–1.3 dan 2.2–2.4 dokumen rencana serta kontrak `cleaner.py` yang disepakati
 - **Prompt lengkap:**
@@ -176,7 +176,7 @@
 ### Entri 4
 - **Tanggal:** 27 Nov 2026, 13.54 WIB
 - **Anggota:** Marshaniswah
-- **Alat LLM:** Gemini (Antigravity)
+- **Alat LLM:** Gemini 4 Neon
 - **Teknik:** Context setting, Iterative refinement
 - **Tujuan prompt:** mengerjakan Issue #3 (`requirements.txt` versi dipin + kerangka `app.py` dengan stub seluruh modul sesuai kontrak `SPEC.md`) dalam sesi agen yang sudah memuat konteks `SPEC.md`, rencana proyek, dan daftar Issue GitHub
 - **Prompt lengkap:**
