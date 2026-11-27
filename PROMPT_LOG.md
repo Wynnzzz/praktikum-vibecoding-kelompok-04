@@ -7,6 +7,7 @@
 | 2 | 26 Nov 2026 | Berwyn | Claude | Menambah `drop_duplicates` tanpa menulis ulang cleaner.py | [lihat #2](#entri-2) | Fungsi baru + 6 tes pytest, hanya bagian yang ditambahkan | Berhasil | Lanjut `handle_outliers` (#7) |
 | 3 | 26 Nov 2026 | Marshaniswah | Gemini 4 Neon | Menyusun `SPEC.md` awal dari dokumen rencana & kontrak cleaner | [lihat #3](#entri-3) | `SPEC.md` lengkap 9 bagian sesuai kontrak cleaner terbaru | Berhasil | Merge via PR #28 setelah selesaikan konflik dengan PR #27 |
 | 4 | 27 Nov 2026 | Marshaniswah | Gemini 4 Neon | Menyiapkan `requirements.txt` dipin + kerangka `app.py` stub (#3) | [lihat #4](#entri-4) | `requirements.txt` (6 paket) + `app.py` 7 bagian UI; peringatan `use_container_width` diperbaiki saat `AppTest` | Berhasil | Push `feat/marsha-setup`, buka PR review Berwyn (#3) |
+| 5 | 27 Nov 2026 | Marshaniswah | Gemini 4 Neon | Mengimplementasikan `src/loader.py` + 15 unit test (#10) | [lihat #5](#entri-5) | `load_file` + `LoadError` + 15 tes; 1 tes CSV satu kolom sempat gagal akibat `csv.Sniffer`, diperbaiki hingga 33/33 lulus | Berhasil sebagian | Perbaiki guard delimiter 1 kolom, push `feat/marsha-loader`, buka PR review Berwyn (#10) |
 
 ## Detail
 
@@ -190,3 +191,22 @@
 - **Modifikasi manual:** mengganti seluruh 6 pemanggilan `use_container_width=True` di `app.py` menjadi `width="stretch"`, lalu memverifikasi ulang `AppTest` (state kosong, data dimuat, dan klik aksi stub) serta `pytest` hingga nol error dan nol peringatan deprecation.
 - **Tindak lanjut:** commit `PROMPT_LOG.md`, push branch `feat/marsha-setup`, dan buka PR ke `main` dengan `Closes #3` (reviewer: Berwyn).
 - **Commit terkait:** `eee056c` feat: add pinned requirements and app.py skeleton with stubs
+
+### Entri 5
+- **Tanggal:** 27 Nov 2026, 14.26 WIB
+- **Anggota:** Marshaniswah
+- **Alat LLM:** Gemini 4 Neon
+- **Teknik:** Context setting, Constraint prompting, Iterative refinement
+- **Tujuan prompt:** mengimplementasikan `load_file(file, filename, sep=None, decimal=None, encoding=None)` dan `LoadError` di `src/loader.py` beserta unit test `tests/test_loader.py` sesuai kontrak `SPEC.md` bagian 6 dan Issue #10
+- **Prompt lengkap:**
+  ```
+  lanjut issue ke #10
+  ```
+  *(Konteks sesi sebelumnya pada percakapan yang sama: kontrak `load_file` di `SPEC.md` bagian 6, hasil `gh issue view 10`, dan aturan modul `src/` tanpa impor `streamlit`.)*
+- **Ringkasan respons:** LLM menulis `src/loader.py` (deteksi ekstensi `.csv`/`.xlsx` via `openpyxl`, fallback encoding `utf-8` → `utf-8-sig` dengan penanganan BOM → `latin-1`, deteksi delimiter otomatis `sep=None, engine="python"`, opsi desimal koma termasuk ribuan Indonesia `"1.234,5"` tanpa mengubah tanggal bertitik, dan `LoadError` untuk file kosong/rusak/format salah) serta 15 unit test di `tests/test_loader.py`. Pada run pertama 32/33 tes lulus dan 1 tes gagal (`test_load_csv_satu_kolom_sep_otomatis`). Setelah perbaikan guard delimiter, seluruh 33/33 tes `pytest` lulus dan uji muat 50.000 baris CSV (`;` + `"1.234,5"`) selesai dalam 0,71 detik.
+- **Hasil:** Berhasil sebagian (1 edge case gagal pada run pertama, diperbaiki hingga 33/33 tes lulus)
+- **Analisis error (jika ada):** pada CSV satu kolom (`kota\nBandung\nSurabaya\n`) tanpa karakter delimiter standar, `csv.Sniffer` yang dipakai `pd.read_csv(..., sep=None, engine="python")` keliru menebak huruf `'t'` sebagai delimiter sehingga header `"kota"` terpecah menjadi `['ko', 'a']`.
+- **Modifikasi manual:** menambahkan pemeriksaan `DELIMITER_UMUM = (",", ";", "\t", "|")` pada baris header sebelum memakai `sep=None, engine="python"`; jika tidak ada delimiter umum di header, langsung membaca dengan `sep=","`.
+- **Tindak lanjut:** merge `origin/main` (PR #34) ke `feat/marsha-loader`, tambahkan Entri 5 ke `PROMPT_LOG.md`, push branch, dan buka PR ke `main` dengan `Closes #10` (reviewer: Berwyn).
+- **Commit terkait:** `d20cf1e` feat: implement csv and excel loader with encoding fallback
+
