@@ -6,6 +6,8 @@
 | 1 | 26 Nov 2026 | Berwyn | Claude | Membuat `impute` di cleaner.py + tes | [lihat #1](#entri-1) | `impute` sebagai fungsi murni + 12 tes pytest | Berhasil | Lanjut `drop_duplicates` |
 | 2 | 26 Nov 2026 | Berwyn | Claude | Menambah `drop_duplicates` tanpa menulis ulang cleaner.py | [lihat #2](#entri-2) | Fungsi baru + 6 tes pytest, hanya bagian yang ditambahkan | Berhasil | Lanjut `handle_outliers` (#7) |
 | 3 | 26 Nov 2026 | Berwyn | Claude | Membuat `handle_outliers` dengan rencana edge case dulu | [lihat #3](#entri-3) | Rencana 3 poin, lalu fungsi + 12 tes; bug NA pada kolom `Int64` ditemukan dan diperbaiki saat pengujian | Berhasil | Lanjut `standardize_text` (#8) |
+| 4 | 26 Nov 2026 | Marshaniswah | Gemini 4 Neon | Menyusun `SPEC.md` awal dari dokumen rencana & kontrak cleaner | [lihat #4](#entri-4) | `SPEC.md` lengkap 9 bagian sesuai kontrak cleaner terbaru | Berhasil | Merge via PR #28 setelah selesaikan konflik dengan PR #27 |
+| 5 | 27 Nov 2026 | Marshaniswah | Gemini 4 Neon | Menyiapkan `requirements.txt` dipin + kerangka `app.py` stub (#3) | [lihat #5](#entri-5) | `requirements.txt` (6 paket) + `app.py` 7 bagian UI; peringatan `use_container_width` diperbaiki saat `AppTest` | Berhasil | Push `feat/marsha-setup`, buka PR review Berwyn (#3) |
 
 ## Detail
 
@@ -243,5 +245,64 @@
 - **Hasil:** Berhasil
 - **Analisis error (jika ada):** saat LLM menguji draf pertamanya, `remove` pada kolom nullable `Int64` ikut membuang baris `<NA>`. Penyebabnya, perbandingan dengan `pd.NA` menghasilkan NA, bukan False, dan pandas memperlakukan NA di mask sebagai baris yang tidak dipilih. LLM memperbaikinya dengan `.fillna(False)` pada mask dan menambahkan tes `test_handle_outliers_remove_nullable_int`. Langkah "sebutkan rencana dulu" (chain of thought) membuat kasus NaN dipikirkan sejak awal, sehingga bug ini tertangkap sebelum kode ditempel ke repo.
 - **Modifikasi manual:** tidak ada; kode dan tes ditempel apa adanya
-- **Tindak lanjut:** perbaiki pesan commit (lihat catatan di bawah); PR `feat/berwyn-handle-outliers` → `main` dengan `Closes #7`; lanjut `standardize_text` (#8)
-- **Commit terkait:** `e0cfc38` (berisi `handle_outliers`, tetapi pesan commit-nya keliru: "feat: add drop_duplicates to cleaner")
+- **Tindak lanjut:** PR `feat/berwyn-handle-outliers` → `main` dengan `Closes #7`; lanjut `standardize_text` (#8)
+- **Commit terkait:** `be4bddd` feat: add outlier capping and removal
+
+### Entri 4
+- **Tanggal:** 26 Nov 2026, 19.27 WIB
+- **Anggota:** Marshaniswah
+- **Alat LLM:** Gemini 4 Neon
+- **Teknik:** Role prompting, Context setting, Constraint prompting, Output formatting
+- **Tujuan prompt:** menyusun `SPEC.md` lengkap 9 bagian untuk aplikasi Asisten Pembersihan Data berdasarkan Bagian 1.1–1.3 dan 2.2–2.4 dokumen rencana serta kontrak `cleaner.py` yang disepakati
+- **Prompt lengkap:**
+  ```
+  Kamu adalah product owner berpengalaman untuk aplikasi data berbasis Python.
+
+  Susun SPEC.md untuk aplikasi "Asisten Pembersihan Data" (Streamlit + pandas)
+  berdasarkan bahan berikut:
+  < @Rencana Proyek Praktikum Vibe CodingBagian 1.1–1.3 dan 2.2–2.4 dokumen rencana>
+
+  Kontrak cleaner yang disepakati dengan Prompt Engineer:
+  impute(df, col, strategy)                       strategy: mean | median | mode | drop
+  drop_duplicates(df, subset=None)
+  handle_outliers(df, col, lower, upper, action)  action: remove | cap
+  standardize_text(df, col, lower=True, strip=True)
+  convert_type(df, col, target) -> (df_baru, n_gagal)   target: int | float | datetime | str
+
+  Isi wajib SPEC.md (pakai heading ini):
+  1. Tujuan aplikasi
+  2. Pengguna sasaran
+  3. Fitur wajib (F1–F6) dan fitur opsional
+  4. Alur pengguna (langkah bernomor)
+  5. Struktur data (df_original, df_current, history/Step, laporan kualitas)
+  6. Kontrak fungsi per modul (tabel: modul | fungsi | parameter | kembalian | error)
+  7. Acceptance criteria (AC1–AC3)
+  8. Batasan teknis (Python, library, .env, data asli tidak boleh berubah)
+  9. Di luar ruang lingkup
+
+  Jangan menambah fitur yang tidak ada di bahan. Tulis dalam bahasa Indonesia, format Markdown.
+  ```
+- **Ringkasan respons:** LLM membaca dokumen PDF rencana proyek di workspace, lalu menulis `SPEC.md` 9 bagian berbahasa Indonesia dengan kontrak `cleaner.py` terbaru (`handle_outliers` menerima `lower, upper` dan `convert_type` mengembalikan `(df_baru, n_gagal)`), tanpa menambah fitur di luar bahan.
+- **Hasil:** Berhasil
+- **Analisis error (jika ada):** saat membuat PR #28 terjadi add/add conflict pada `SPEC.md` karena PR #27 (`docs/berwyn-prompt-log`) lebih dulu ter-merge ke `main` dengan draf `SPEC.md` lama. Diselesaikan dengan merge `origin/main` ke `docs/marsha-spec` dan mempertahankan versi PO (`--ours`).
+- **Modifikasi manual:** pengecekan isi 9 bagian dan penyelesaian merge conflict di `docs/marsha-spec` (`f7cd535`).
+- **Tindak lanjut:** merge PR #28 ke `main`, lalu lanjut Issue #3 (`requirements.txt` + kerangka `app.py`).
+- **Commit terkait:** `dd40943` docs: add initial project specification (merge PR #28: `0b47c32`)
+
+### Entri 5
+- **Tanggal:** 27 Nov 2026, 13.54 WIB
+- **Anggota:** Marshaniswah
+- **Alat LLM:** Gemini 4 Neon
+- **Teknik:** Context setting, Iterative refinement
+- **Tujuan prompt:** mengerjakan Issue #3 (`requirements.txt` versi dipin + kerangka `app.py` dengan stub seluruh modul sesuai kontrak `SPEC.md`) dalam sesi agen yang sudah memuat konteks `SPEC.md`, rencana proyek, dan daftar Issue GitHub
+- **Prompt lengkap:**
+  ```
+  03 dulu
+  ```
+  *(Konteks sesi sebelumnya pada percakapan yang sama: hasil `gh issue view 3`, `SPEC.md`, `PROMPT_LOG.md`, dan dokumen rencana proyek Bagian 2.1–2.3.)*
+- **Ringkasan respons:** Agen mengecek versi paket di PyPI yang kompatibel lintas Python 3.11–3.15 (menyesuaikan `pandas==3.1.1` yang dipakai Berwyn), menulis `requirements.txt` versi dipin (`streamlit==1.67.0`, `pandas==3.1.1`, `numpy==2.5.5`, `openpyxl==3.1.5`, `pytest==9.2.0`, `python-dotenv==1.2.4`), serta membuat kerangka `app.py` 7 bagian UI dengan stub seluruh modul (`loader`, `profiler`, `cleaner`, `history`, `compare`) sesuai `SPEC.md`. Instalasi bersih di `.venv` berhasil tanpa konflik dan `pytest` lulus 18/18 tes.
+- **Hasil:** Berhasil
+- **Analisis error (jika ada):** saat verifikasi `app.py` dengan Streamlit `AppTest`, muncul 2 temuan: (1) timeout default 3 detik pada cold start import pandas/streamlit di Windows (diatasi dengan `default_timeout=30`), dan (2) peringatan deprecation Streamlit 1.67 bahwa `use_container_width=True` akan dihapus dan harus diganti `width="stretch"`.
+- **Modifikasi manual:** mengganti seluruh 6 pemanggilan `use_container_width=True` di `app.py` menjadi `width="stretch"`, lalu memverifikasi ulang `AppTest` (state kosong, data dimuat, dan klik aksi stub) serta `pytest` hingga nol error dan nol peringatan deprecation.
+- **Tindak lanjut:** commit `PROMPT_LOG.md`, push branch `feat/marsha-setup`, dan buka PR ke `main` dengan `Closes #3` (reviewer: Berwyn).
+- **Commit terkait:** `eee056c` feat: add pinned requirements and app.py skeleton with stubs

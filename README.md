@@ -4,7 +4,7 @@ Aplikasi berbasis Python + Streamlit yang membantu pengguna memeriksa kualitas d
 
 Proyek ini dikerjakan untuk Praktikum **Vibe Coding dan Prompt Engineering** (Topik 3: Asisten Pembersihan Data).
 
-> Status: kerangka repositori. Spesifikasi lengkap ada di `SPEC.md` (ditambahkan oleh Product Owner sebelum coding dimulai).
+> Status: Milestone M2 (`SPEC.md`, `requirements.txt`, dan kerangka `app.py` dengan stub tersedia; modul `src/` sedang dikembangkan paralel di M3).
 
 ## Anggota dan Peran
 
@@ -18,17 +18,53 @@ Proyek ini dikerjakan untuk Praktikum **Vibe Coding dan Prompt Engineering** (To
 
 _Akan diisi setelah SPEC.md disepakati._
 
-## Instalasi
+## Instalasi (Setup Guide)
 
-_Akan diisi setelah `requirements.txt` tersedia._
+Prasyarat: **Python 3.11+** dan **Git**.
+
+1. **Clone repositori dan masuk ke folder proyek:**
+   ```bash
+   git clone https://github.com/Wynnzzz/praktikum-vibecoding-kelompok-04.git
+   cd praktikum-vibecoding-kelompok-04
+   ```
+
+2. **Buat dan aktifkan virtual environment (`.venv`):**
+   - **Windows (PowerShell):**
+     ```powershell
+     python -m venv .venv
+     .\.venv\Scripts\Activate.ps1
+     ```
+   - **macOS / Linux:**
+     ```bash
+     python3 -m venv .venv
+     source .venv/bin/activate
+     ```
+
+3. **Pasang seluruh dependensi:**
+   ```bash
+   pip install -r requirements.txt
+   ```
+
+4. **(Opsional) Siapkan `.env` untuk fitur saran LLM:**
+   Salin `.env.example` menjadi `.env` lalu isi `LLM_API_KEY`. Jangan pernah men-commit file `.env`.
 
 ## Cara Menjalankan
 
-_Akan diisi._
+Pastikan virtual environment (`.venv`) sudah aktif, lalu jalankan satu perintah:
+
+```bash
+streamlit run app.py
+```
+
+Aplikasi akan terbuka otomatis di browser (bawaan `http://localhost:8501`).
 
 ## Pengujian
 
-_Akan diisi._
+Jalankan seluruh unit test dengan `pytest`:
+
+```bash
+python -m pytest -q
+```
 
 ## Dataset
 
