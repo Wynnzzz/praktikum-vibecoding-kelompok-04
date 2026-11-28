@@ -1,18 +1,21 @@
 """Entry point Streamlit untuk aplikasi Asisten Pembersihan Data (Kelompok 04).
 
-Versi kerangka (Milestone M2): seluruh modul logika memakai stub sementara yang
-mengikuti kontrak SPEC.md bagian 6 agar alur UI dapat dijalankan sejak awal.
-Pada Milestone M4 (integrasi), stub diganti dengan impor modul asli dari ``src/``.
+Tahap 1 Integrasi (Issue #17):
+- Modul asli terintegrasi: ``src/loader.py``, ``src/cleaner.py`` (via ``src/history.py``),
+  dan ``src/history.py``.
+- Modul masih menggunakan stub sementara (menunggu Issue #12–#14):
+  ``src/profiler.py`` dan ``src/compare.py``.
 """
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
-from datetime import datetime
 from typing import Any
 
 import pandas as pd
 import streamlit as st
+
+from src.history import History, Step
+from src.loader import LoadError, load_file
 
 PREVIEW_MAX_ROWS = 100
 PREVIEW_DIFF_ROWS = 20
@@ -32,40 +35,8 @@ KOLOM_LAPORAN = [
 
 
 # =============================================================================
-# STUB MODUL (mengikuti kontrak SPEC.md bagian 6 — akan diganti impor src/ di M4)
+# STUB SEMENTARA (hanya untuk profiler & compare — menunggu Issue #12–#14)
 # =============================================================================
-
-
-class StubLoadError(Exception):
-    """Pengganti sementara untuk ``src.loader.LoadError``."""
-
-
-def _stub_load_file(
-    file: Any,
-    filename: str,
-    sep: str | None = None,
-    decimal: str | None = None,
-    encoding: str | None = None,
-) -> pd.DataFrame:
-    """Stub untuk ``src.loader.load_file`` agar file CSV/Excel bisa dicoba di kerangka."""
-    nama_kecil = filename.lower()
-    try:
-        if nama_kecil.endswith(".csv"):
-            kwargs: dict[str, Any] = {}
-            if sep:
-                kwargs["sep"] = sep
-            if decimal:
-                kwargs["decimal"] = decimal
-            if encoding:
-                kwargs["encoding"] = encoding
-            return pd.read_csv(file, **kwargs)
-        if nama_kecil.endswith(".xlsx"):
-            return pd.read_excel(file, engine="openpyxl")
-    except Exception as exc:  # pragma: no cover - stub sementara
-        raise StubLoadError(f"Gagal membaca file '{filename}': {exc}") from exc
-    raise StubLoadError(
-        f"Format file '{filename}' tidak didukung. Gunakan file .csv atau .xlsx."
-    )
 
 
 def _stub_profile_columns(df: pd.DataFrame) -> pd.DataFrame:
@@ -75,7 +46,7 @@ def _stub_profile_columns(df: pd.DataFrame) -> pd.DataFrame:
             "kolom": col,
             "dtype": str(df[col].dtype),
             "n_missing": int(df[col].isna().sum()),
-            "pct_missing": 0.0,
+            "pct_missing": round(float(df[col].isna().mean() * 100), 2) if len(df) else 0.0,
             "n_unique": int(df[col].nunique(dropna=True)),
             "mean": None,
             "median": None,
@@ -102,103 +73,6 @@ def _stub_detect_outliers(
     """Stub untuk ``src.profiler.detect_outliers``."""
     mask = pd.Series(False, index=df.index, dtype=bool)
     return mask, 0.0, 0.0
-
-
-def _stub_impute(df: pd.DataFrame, col: str, strategy: str) -> pd.DataFrame:
-    """Stub untuk ``src.cleaner.impute`` (fungsi murni: kembalikan salinan)."""
-    return df.copy()
-
-
-def _stub_drop_duplicates(
-    df: pd.DataFrame, subset: list[str] | None = None
-) -> pd.DataFrame:
-    """Stub untuk ``src.cleaner.drop_duplicates``."""
-    return df.copy()
-
-
-def _stub_handle_outliers(
-    df: pd.DataFrame,
-    col: str,
-    lower: float,
-    upper: float,
-    action: str,
-) -> pd.DataFrame:
-    """Stub untuk ``src.cleaner.handle_outliers``."""
-    return df.copy()
-
-
-def _stub_standardize_text(
-    df: pd.DataFrame,
-    col: str,
-    lower: bool = True,
-    strip: bool = True,
-) -> pd.DataFrame:
-    """Stub untuk ``src.cleaner.standardize_text``."""
-    return df.copy()
-
-
-def _stub_convert_type(
-    df: pd.DataFrame, col: str, target: str
-) -> tuple[pd.DataFrame, int]:
-    """Stub untuk ``src.cleaner.convert_type``."""
-    return df.copy(), 0
-
-
-@dataclass
-class _StubStep:
-    """Stub untuk ``src.history.Step`` sesuai SPEC.md bagian 5.3."""
-
-    action: str
-    column: str | list[str] | None
-    params: dict[str, Any] = field(default_factory=dict)
-    rows_before: int = 0
-    rows_after: int = 0
-    timestamp: str = field(
-        default_factory=lambda: datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-    )
-
-
-class _StubHistory:
-    """Stub untuk ``src.history.History`` (apply, undo, to_log, to_pandas_script)."""
-
-    def __init__(self) -> None:
-        self._steps: list[_StubStep] = []
-        self._snapshots: list[pd.DataFrame] = []
-
-    def apply(self, df: pd.DataFrame, step: _StubStep) -> pd.DataFrame:
-        self._snapshots.append(df.copy())
-        hasil = df.copy()
-        step.rows_before = len(df)
-        step.rows_after = len(hasil)
-        self._steps.append(step)
-        return hasil
-
-    def undo(self) -> pd.DataFrame:
-        if not self._snapshots:
-            raise IndexError("Belum ada langkah pembersihan untuk dibatalkan.")
-        self._steps.pop()
-        return self._snapshots.pop().copy()
-
-    def to_log(self) -> list[dict[str, Any]]:
-        return [
-            {
-                "no": idx,
-                "waktu": s.timestamp,
-                "aksi": s.action,
-                "kolom": s.column if s.column is not None else "(semua)",
-                "parameter": dict(s.params),
-                "baris_sebelum": s.rows_before,
-                "baris_sesudah": s.rows_after,
-            }
-            for idx, s in enumerate(self._steps, start=1)
-        ]
-
-    def to_pandas_script(self) -> str:
-        return (
-            "# Skrip reproduksi pandas (stub sementara — akan diimplementasikan di src/history.py)\n"
-            "import pandas as pd\n"
-            "df = pd.read_csv('data.csv')\n"
-        )
 
 
 def _stub_compare_reports(
@@ -233,8 +107,9 @@ def _init_session_state() -> None:
         "df_original": None,
         "df_current": None,
         "df_prev": None,
-        "history": _StubHistory(),
+        "history": History(),
         "last_info": None,
+        "last_warning": None,
     }
     for key, val in defaults.items():
         if key not in st.session_state:
@@ -247,8 +122,9 @@ def _reset_dataset_state() -> None:
     st.session_state["df_original"] = None
     st.session_state["df_current"] = None
     st.session_state["df_prev"] = None
-    st.session_state["history"] = _StubHistory()
+    st.session_state["history"] = History()
     st.session_state["last_info"] = None
+    st.session_state["last_warning"] = None
 
 
 # =============================================================================
@@ -267,7 +143,8 @@ def main() -> None:
     st.title("Asisten Pembersihan Data")
     st.caption(
         "Kelompok 04 — Praktikum Vibe Coding & Prompt Engineering (Topik 3). "
-        "Mode kerangka M2: seluruh modul logika menggunakan stub sementara sesuai SPEC.md."
+        "Integrasi Tahap 1: loader, cleaner (5 aksi), dan history sudah aktif; "
+        "profiler & compare masih menggunakan stub sementara."
     )
 
     # -------------------------------------------------------------------------
@@ -294,7 +171,7 @@ def main() -> None:
         )
 
     # -------------------------------------------------------------------------
-    # Bagian 1: Unggah File & Pratinjau Data (F1)
+    # Bagian 1: Unggah File & Pratinjau Data (F1 — src/loader.py)
     # -------------------------------------------------------------------------
     st.header("1. Unggah Dataset & Pratinjau")
     uploaded = st.file_uploader(
@@ -317,14 +194,14 @@ def main() -> None:
             sep_val = None if sep_opsi == "Otomatis" else ("\t" if sep_opsi == "\\t" else sep_opsi)
             enc_val = None if encoding_opsi == "Otomatis" else encoding_opsi
             try:
-                df_loaded = _stub_load_file(
+                df_loaded = load_file(
                     uploaded,
                     uploaded.name,
                     sep=sep_val,
                     decimal=desimal_opsi,
                     encoding=enc_val,
                 )
-            except StubLoadError as err:
+            except LoadError as err:
                 _reset_dataset_state()
                 st.error(str(err))
                 return
@@ -334,8 +211,9 @@ def main() -> None:
             st.session_state["df_original"] = df_loaded.copy()
             st.session_state["df_current"] = df_loaded.copy()
             st.session_state["df_prev"] = None
-            st.session_state["history"] = _StubHistory()
+            st.session_state["history"] = History()
             st.session_state["last_info"] = None
+            st.session_state["last_warning"] = None
 
     if st.session_state["df_current"] is None:
         st.info("Unggah file CSV atau Excel (.xlsx) untuk memulai pemeriksaan dan pembersihan data.")
@@ -353,9 +231,9 @@ def main() -> None:
     st.dataframe(df_current.head(PREVIEW_MAX_ROWS), width="stretch")
 
     # -------------------------------------------------------------------------
-    # Bagian 2: Laporan Kualitas & Deteksi Outlier (F2, F3)
+    # Bagian 2: Laporan Kualitas & Deteksi Outlier (F2, F3 — Stub)
     # -------------------------------------------------------------------------
-    st.header("2. Laporan Kualitas Data & Deteksi Outlier")
+    st.header("2. Laporan Kualitas Data & Deteksi Outlier (Stub)")
     laporan_sekarang = _cached_profile(df_current)
     st.dataframe(laporan_sekarang, width="stretch")
 
@@ -387,7 +265,7 @@ def main() -> None:
             )
 
     # -------------------------------------------------------------------------
-    # Bagian 3: Pilih Kolom & Aksi Pembersihan (F4)
+    # Bagian 3: Pilih Kolom & Aksi Pembersihan (F4 — src/cleaner.py via History)
     # -------------------------------------------------------------------------
     st.header("3. Aksi Pembersihan Data")
     aksi = st.selectbox(
@@ -434,7 +312,7 @@ def main() -> None:
             )
             c_ao1, c_ao2, c_ao3 = st.columns(3)
             metode_aksi = c_ao1.selectbox(
-                "Metode deteksi", options=["iqr", "zscore"], key="aksi_out_method"
+                "Metode deteksi (Stub)", options=["iqr", "zscore"], key="aksi_out_method"
             )
             default_thr_aksi = 1.5 if metode_aksi == "iqr" else 3.0
             ambang_aksi = c_ao2.number_input(
@@ -452,11 +330,25 @@ def main() -> None:
                 method=metode_aksi,
                 threshold=float(ambang_aksi),
             )
-            params["lower"] = float(lower_aksi)
-            params["upper"] = float(upper_aksi)
+            c_b1, c_b2 = st.columns(2)
+            kunci_batas = f"{kolom_pilihan}_{metode_aksi}_{ambang_aksi}"
+            params["lower"] = float(
+                c_b1.number_input(
+                    "Batas bawah (lower)",
+                    value=float(lower_aksi),
+                    key=f"aksi_out_lower_{kunci_batas}",
+                )
+            )
+            params["upper"] = float(
+                c_b2.number_input(
+                    "Batas atas (upper)",
+                    value=float(upper_aksi),
+                    key=f"aksi_out_upper_{kunci_batas}",
+                )
+            )
             st.caption(
-                f"Batas terhitung ({metode_aksi}): bawah=`{params['lower']}`, "
-                f"atas=`{params['upper']}`"
+                "Nilai awal batas berasal dari deteksi outlier (stub) dan dapat "
+                "disesuaikan manual untuk pengujian aksi outlier asli."
             )
     elif aksi == "standardize_text":
         kolom_pilihan = st.selectbox(
@@ -478,32 +370,39 @@ def main() -> None:
             key="aksi_conv_target",
         )
 
-    if st.button("Terapkan Aksi (Stub)", type="primary", disabled=not aksi_siap):
+    if st.button("Terapkan Aksi", type="primary", disabled=not aksi_siap):
         df_sebelum = df_current.copy()
-        info_pesan = f"Aksi '{aksi}' dijalankan dalam mode stub (data tidak berubah)."
-
-        if aksi == "impute" and isinstance(kolom_pilihan, str):
-            _stub_impute(df_current, kolom_pilihan, params["strategy"])
-        elif aksi == "drop_duplicates":
-            _stub_drop_duplicates(df_current, subset=params["subset"])
-        elif aksi == "handle_outliers" and isinstance(kolom_pilihan, str):
-            _stub_handle_outliers(
-                df_current, kolom_pilihan, params["lower"], params["upper"], params["action"]
+        step = Step(action=aksi, column=kolom_pilihan, params=params)
+        try:
+            df_sesudah = st.session_state["history"].apply(df_current, step)
+        except (ValueError, KeyError, TypeError, NotImplementedError) as err:
+            st.error(str(err))
+        else:
+            pesan = (
+                f"Aksi '{aksi}' berhasil diterapkan "
+                f"(baris: {len(df_sebelum):,} → {len(df_sesudah):,})."
             )
-        elif aksi == "standardize_text" and isinstance(kolom_pilihan, str):
-            _stub_standardize_text(df_current, kolom_pilihan, params["lower"], params["strip"])
-        elif aksi == "convert_type" and isinstance(kolom_pilihan, str):
-            _, n_gagal = _stub_convert_type(df_current, kolom_pilihan, params["target"])
-            info_pesan += f" Nilai gagal konversi: {n_gagal}."
+            peringatan: str | None = None
+            if aksi == "convert_type":
+                n_gagal = st.session_state["history"].last_failed_count or 0
+                if n_gagal > 0:
+                    peringatan = (
+                        f"Konversi tipe '{params['target']}' pada kolom '{kolom_pilihan}': "
+                        f"{n_gagal:,} nilai gagal dikonversi dan diubah menjadi kosong."
+                    )
+                else:
+                    pesan += " Seluruh nilai terisi berhasil dikonversi (0 gagal)."
 
-        step = _StubStep(action=aksi, column=kolom_pilihan, params=params)
-        st.session_state["df_prev"] = df_sebelum
-        st.session_state["df_current"] = st.session_state["history"].apply(df_current, step)
-        st.session_state["last_info"] = info_pesan
-        st.rerun()
+            st.session_state["df_prev"] = df_sebelum
+            st.session_state["df_current"] = df_sesudah
+            st.session_state["last_info"] = pesan
+            st.session_state["last_warning"] = peringatan
+            st.rerun()
 
     if st.session_state["last_info"]:
-        st.info(st.session_state["last_info"])
+        st.success(st.session_state["last_info"])
+    if st.session_state["last_warning"]:
+        st.warning(st.session_state["last_warning"])
 
     # -------------------------------------------------------------------------
     # Bagian 4: Pratinjau Sebelum & Sesudah Aksi Terakhir (F5)
@@ -521,7 +420,7 @@ def main() -> None:
             st.dataframe(df_current.head(PREVIEW_DIFF_ROWS), width="stretch")
 
     # -------------------------------------------------------------------------
-    # Bagian 5: Log Langkah & Undo (F5 + Opsional Prioritas 1)
+    # Bagian 5: Log Langkah & Undo (F5 + Opsional Prioritas 1 — src/history.py)
     # -------------------------------------------------------------------------
     st.header("5. Log Langkah Pembersihan")
     log_items = st.session_state["history"].to_log()
@@ -532,19 +431,20 @@ def main() -> None:
             {**item, "parameter": str(item["parameter"])} for item in log_items
         ]
         st.dataframe(pd.DataFrame(log_tampil), width="stretch")
-        if st.button("Undo Langkah Terakhir (Stub)"):
+        if st.button("Undo Langkah Terakhir"):
             try:
                 st.session_state["df_current"] = st.session_state["history"].undo()
                 st.session_state["df_prev"] = None
-                st.session_state["last_info"] = "Langkah terakhir dibatalkan (stub)."
+                st.session_state["last_info"] = "Langkah terakhir berhasil dibatalkan."
+                st.session_state["last_warning"] = None
                 st.rerun()
             except IndexError as err:
                 st.warning(str(err))
 
     # -------------------------------------------------------------------------
-    # Bagian 6: Perbandingan Laporan Kualitas Sebelum vs Sesudah (AC2)
+    # Bagian 6: Perbandingan Laporan Kualitas Sebelum vs Sesudah (AC2 — Stub)
     # -------------------------------------------------------------------------
-    st.header("6. Perbandingan Kualitas Sebelum vs Sesudah")
+    st.header("6. Perbandingan Kualitas Sebelum vs Sesudah (Stub)")
     laporan_awal = _cached_profile(df_original)
     st.dataframe(
         _stub_compare_reports(laporan_awal, laporan_sekarang),
@@ -567,7 +467,7 @@ def main() -> None:
     with c_dl2:
         script_text = st.session_state["history"].to_pandas_script()
         st.download_button(
-            label="Unduh Skrip Pandas (Stub)",
+            label="Unduh Skrip Pandas (.py)",
             data=script_text.encode("utf-8"),
             file_name="cleaning_pipeline.py",
             mime="text/x-python",

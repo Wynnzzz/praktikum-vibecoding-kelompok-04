@@ -17,6 +17,7 @@
 | 12 | 28 Nov 2026 | Berwyn | Claude | Membuat `convert_type` untuk format angka Indonesia | [lihat #12](#entri-12) | Fungsi + 14 tes pytest; `format="mixed"` ditambahkan karena tanggal format campur gagal terbaca | Berhasil | PR `Closes #9`; modul cleaner F4 lengkap |
 | 13 | 28 Nov 2026 | Marshaniswah | Gemini 4 Neon | Memperbaiki PR #37 (`history.py` panggil `src.cleaner` asli + normalisasi numpy + konflik log) | [lihat #13](#entri-13) | `to_pandas_script()` memanggil fungsi asli `src.cleaner`, normalisasi scalar numpy, seluruh `fake_*` diganti tes cleaner asli + regresi (89/89 lulus) | Berhasil | Push ke `feat/marsha-history`, minta review ulang di PR #37 |
 | 14 | 28 Nov 2026 | Marshaniswah | Gemini 4 Neon | Memperbaiki regresi key threshold outlier & deskripsi PR #38 | [lihat #14](#entri-14) | Key `number_input` diubah memakai nama metode (`_{metode}`), terverifikasi `AppTest` 1.5 ↔ 3.0 dan `pytest` 89/89 lulus; deskripsi PR #38 dilengkapi | Berhasil | Push ke `fix/marsha-app-self-review`, minta review ulang Berwyn di PR #38 |
+| 15 | 28 Nov 2026 | Marshaniswah | Gemini 4 Neon | Integrasi Tahap 1 Issue #17: hubungkan `loader`, `cleaner`, `history` asli ke `app.py` | [lihat #15](#entri-15) | Stub loader/cleaner/history dihapus & diganti modul asli (`src/loader.py`, `src/history.py`, `src/cleaner.py`), error UI + `last_failed_count` aktif; `AppTest` 8 skenario & `pytest` 89/89 lulus | Berhasil | Push `feat/marsha-ui`, buka PR Tahap 1 (review Berwyn); tunggu `profiler` & `compare` untuk Tahap 2 (#17) |
 
 ## Detail
 
@@ -668,4 +669,67 @@
 - **Modifikasi manual:** tidak ada perubahan tambahan setelah `AppTest` dan `pytest` lulus.
 - **Tindak lanjut:** push commit perbaikan + Entri 14 ke `fix/marsha-app-self-review` dan minta review ulang Berwyn di PR #38.
 - **Commit terkait:** `e73c1dd` fix: include outlier method in threshold widget keys so default updates
+
+### Entri 15
+- **Tanggal:** 28 Nov 2026, 15.25 WIB
+- **Anggota:** Marshaniswah
+- **Alat LLM:** Gemini 4 Neon
+- **Teknik:** Role prompting, Context setting, Few-shot prompting, Constraint prompting, Output formatting
+- **Tujuan prompt:** Integrasi Tahap 1 Issue #17 — mengganti stub `loader`, `cleaner`, dan `history` di `app.py` dengan modul asli (`src/loader.py`, `src/cleaner.py`, `src/history.py`) sambil mempertahankan stub sementara hanya untuk `profiler` dan `compare`
+- **Prompt lengkap:**
+  ```
+  Kamu adalah senior Python & Streamlit developer yang teliti pada integrasi modul, penanganan error UI, dan manajemen st.session_state.
+
+  KONTEKS
+  Di origin/main, modul src/loader.py, src/cleaner.py (lengkap 5 fungsi: impute, drop_duplicates,
+  handle_outliers, standardize_text, convert_type), dan src/history.py (Step, History) sudah selesai
+  dan lulus 89 tes pytest. Modul src/profiler.py dan src/compare.py (milik Naufal, #12–#14) belum
+  tersedia di main.
+
+  TUGAS (INTEGRASI TAHAP 1 ISSUE #17)
+  Pada branch baru feat/marsha-ui dari main, integrasikan modul asli ke app.py secara bertahap:
+  1. Ganti StubLoadError & _stub_load_file dengan impor asli:
+     from src.loader import LoadError, load_file
+  2. Ganti _StubStep, _StubHistory, serta seluruh _stub_impute.._stub_convert_type dengan impor asli:
+     from src.history import History, Step
+     (History.apply sudah memanggil fungsi asli di src/cleaner.py dan menyimpan last_failed_count
+     untuk convert_type).
+  3. Pertahankan stub sementara HANYA untuk _stub_profile_columns, _stub_count_duplicates,
+     _stub_detect_outliers, dan _stub_compare_reports (beri label "(Stub)" hanya pada bagian itu).
+
+  CONTOH PERILAKU UI YANG DIHARAPKAN (FEW-SHOT)
+  - Kasus normal (impute median): klik "Terapkan Aksi" -> df_current berubah (NaN terisi),
+    df_original tetap utuh, pratinjau sebelum & sesudah menampilkan perbedaan, log bertambah 1.
+  - Kasus normal (convert_type): klik "Terapkan Aksi" -> tampilkan jumlah nilai gagal konversi
+    dari history.last_failed_count (peringatan bila > 0).
+  - Kasus error (mis. impute mean pada kolom teks, atau lower > upper pada handle_outliers):
+    tampilkan pesan error Indonesia dengan st.error(...) tanpa crash; df_current, df_prev,
+    df_original, dan history tidak berubah.
+  - Kasus undo: klik "Undo Langkah Terakhir" -> df_current benar-benar kembali ke DataFrame sebelum
+    aksi terakhir.
+
+  BATASAN
+  - Python 3.12, Streamlit 1.67.0, pandas 3.1.1; tanpa library baru.
+  - Jangan ubah file di src/ atau tests/ yang sudah ada.
+  - df_original di st.session_state tidak pernah berubah; pratinjau tetap head(100) dan
+    st.dataframe memakai width="stretch" (bukan use_container_width).
+  - Karena _stub_detect_outliers masih mengembalikan (0.0, 0.0), pada Bagian 3 aksi handle_outliers
+    tampilkan input batas bawah & batas atas yang nilainya terisi awal dari _stub_detect_outliers
+    agar pengguna tetap bisa menguji handle_outliers asli dengan batas nyata (tanpa merusak key
+    ambang metode _{metode}).
+  - Hapus kode stub loader/cleaner/history yang tidak lagi terpakai di app.py.
+  - Verifikasi dengan python -m pytest -q dan Streamlit AppTest end-to-end (muat data, impute
+    sukses & error, convert_type dengan nilai gagal, undo, cek df_original utuh).
+
+  FORMAT JAWABAN
+  1) Ringkasan perubahan pada app.py (bagian yang diganti ke modul asli vs yang masih stub).
+  2) Hasil verifikasi AppTest end-to-end dan pytest.
+  ```
+- **Ringkasan respons:** LLM menghapus seluruh stub loader/cleaner/history di `app.py` (+79/−179 baris) dan mengimpor `load_file`/`LoadError` dari `src.loader` serta `History`/`Step` dari `src.history`, membungkus `History.apply()` dengan `try ... except` agar error tampil via `st.error()` tanpa mengubah state, menampilkan peringatan `last_failed_count` untuk `convert_type`, menambahkan input batas `lower`/`upper` pada `handle_outliers` ber-key dinamis tanpa merusak key ambang `_{metode}`, dan mempertahankan stub hanya untuk `profiler` & `compare`. Hasil `python -m pytest -q`: 89 passed (2,61 detik); Streamlit `AppTest` 8 skenario end-to-end (termasuk eksekusi ulang skrip ekspor hasil `to_pandas_script()`) seluruhnya lulus tanpa error maupun deprecation warning.
+- **Hasil:** Berhasil
+- **Analisis error (jika ada):** tidak ada error; seluruh 8 skenario `AppTest` end-to-end dan 89 tes `pytest` langsung lulus pada percobaan pertama, serta aplikasi sudah diuji langsung di browser (`http://localhost:8501`).
+- **Modifikasi manual:** tidak ada perubahan tambahan setelah uji `AppTest`, `pytest`, dan uji langsung di browser.
+- **Tindak lanjut:** commit `PROMPT_LOG.md`, push `feat/marsha-ui`, buka PR Tahap 1 ke `main` (tanpa `Closes #17`; reviewer: Berwyn), lalu lanjut Integrasi Tahap 2 setelah `src/profiler.py` & `src/compare.py` ter-merge.
+- **Commit terkait:** `adeb29c` feat: integrate loader, cleaner, and history into streamlit ui
+
 
