@@ -12,7 +12,9 @@
 | 7 | 26 Nov 2026 | Berwyn | Claude | Membuat `handle_outliers` dengan rencana edge case dulu | [lihat #7](#entri-7) | Rencana 3 poin, lalu fungsi + 12 tes; bug NA pada kolom `Int64` ditemukan dan diperbaiki saat pengujian | Berhasil | Lanjut `standardize_text` (#8) |
 | 8 | 27 Nov 2026 | Berwyn | Claude (chat baru) | Baseline: prompt singkat `standardize_text` tanpa teknik | [lihat #8](#entri-8) | Fungsi lulus 5 contoh data `kota` di Colab, tanpa tes dan tanpa aturan tepi | Berhasil | Perbaiki dengan few-shot + constraint (Entri 9) |
 | 9 | 27 Nov 2026 | Berwyn | Claude | Perbaikan Entri 8: `standardize_text` dengan contoh wajib + tes | [lihat #9](#entri-9) | Fungsi + 10 tes pytest; perilaku `strip=False`, NaN, dan angka terkunci oleh tes | Berhasil | PR `Closes #8`; lanjut `convert_type` (#9) |
+| 10 | 27 Nov 2026 | Marshaniswah | Gemini 4 Neon | Mengimplementasikan `src/history.py` (`Step`, `History`) + 9 unit test (#11) | [lihat #10](#entri-10) | `Step` + `History` (`apply`, `undo`, `to_log`, `to_pandas_script`) dan 9 tes pytest langsung lulus 47/47 di percobaan pertama | Berhasil | Push `feat/marsha-history`, buka PR review (#11) |
 | 12 | 28 Nov 2026 | Berwyn | Claude | Membuat `convert_type` untuk format angka Indonesia | [lihat #12](#entri-12) | Fungsi + 14 tes pytest; `format="mixed"` ditambahkan karena tanggal format campur gagal terbaca | Berhasil | PR `Closes #9`; modul cleaner F4 lengkap |
+| 13 | 28 Nov 2026 | Marshaniswah | Gemini 4 Neon | Memperbaiki PR #37 (`history.py` panggil `src.cleaner` asli + normalisasi numpy + konflik log) | [lihat #13](#entri-13) | `to_pandas_script()` memanggil fungsi asli `src.cleaner`, normalisasi scalar numpy, seluruh `fake_*` diganti tes cleaner asli + regresi (89/89 lulus) | Berhasil | Push ke `feat/marsha-history`, minta review ulang di PR #37 |
 
 ## Detail
 
@@ -426,6 +428,56 @@
 - **Tindak lanjut:** commit di `feat/berwyn-standardize-text`, PR ke `main` dengan `Closes #8`; lanjut `convert_type` (#9)
 - **Commit terkait:** `f4c5318` feat: add standardize_text to cleaner
 
+### Entri 10
+- **Tanggal:** 27 Nov 2026, 18.53 WIB
+- **Anggota:** Marshaniswah
+- **Alat LLM:** Gemini 4 Neon
+- **Teknik:** Role prompting, Context setting, Few-shot prompting, Constraint prompting, Output formatting
+- **Tujuan prompt:** mengimplementasikan `Step` dan `History` (`apply`, `undo`, `to_log`, `to_pandas_script`) di `src/history.py` beserta unit test `tests/test_history.py` sesuai kontrak `SPEC.md` dan Issue #11
+- **Prompt lengkap:**
+  ```
+  Kamu adalah senior Python developer yang ahli pandas dan clean architecture.
+
+  KONTEKS
+  Proyek Streamlit "Asisten Pembersihan Data". Modul src/history.py harus mengikuti
+  kontrak SPEC.md:
+  - Step(action, column, params, rows_before, rows_after, timestamp)
+  - History: apply(df, step) -> pd.DataFrame, undo() -> pd.DataFrame,
+    to_log() -> list[dict], to_pandas_script() -> str
+  Kontrak src/cleaner.py yang dipakai oleh History.apply:
+  - impute(df, col, strategy)
+  - drop_duplicates(df, subset=None)
+  - handle_outliers(df, col, lower, upper, action)
+  - standardize_text(df, col, lower=True, strip=True)
+  - convert_type(df, col, target) -> (df_baru, n_gagal)
+
+  CONTOH KELUARAN to_pandas_script()
+  Input langkah:
+  1) Step(action="impute", column="umur", params={"strategy": "median"})
+  2) Step(action="drop_duplicates", column=None, params={"subset": ["id"]})
+  Output skrip harus valid dijalankan ulang pada df awal dan menghasilkan
+  DataFrame yang sama persis.
+
+  BATASAN
+  - Python 3.12, pandas 3.1.1, tanpa library di luar stdlib & pandas.
+  - DILARANG mengimpor streamlit.
+  - Jangan mengubah df input (simpan salinan untuk undo).
+  - Jika aksi di apply() gagal (raise error), state History tidak boleh berubah.
+  - Jika undo() dipanggil saat riwayat kosong, raise IndexError berbahasa Indonesia.
+  - Sertakan type hints dan docstring bahasa Indonesia.
+
+  FORMAT JAWABAN
+  Berikan hanya isi src/history.py dan tests/test_history.py (minimal uji apply,
+  undo, undo saat kosong, aksi gagal tidak merusak state, to_log, dan eksekusi
+  skrip hasil to_pandas_script menghasilkan DataFrame identik).
+  ```
+- **Ringkasan respons:** LLM menulis `src/history.py` (`Step` dataclass + `History` dengan `apply`, `undo`, `to_log`, `to_pandas_script`, dispatch dinamis ke `src.cleaner` serta opsi injeksi `cleaner_funcs`, atomik saat aksi gagal, tanpa impor `streamlit`) dan `tests/test_history.py` (9 unit test mencakup seluruh kontrak, undo kosong, aksi gagal tidak merusak state, eksekusi skrip reproduksi `pd.testing.assert_frame_equal`, serta simulasi 3 aksi cleaner lain). Hasil `python -m pytest -v`: 47 passed dalam 3,42 detik pada percobaan pertama.
+- **Hasil:** Berhasil
+- **Analisis error (jika ada):** tidak ada error saat pengujian awal dengan `fake_*`, tetapi review PR #37 menemukan bahwa penulisan ulang logika `standardize_text` dan `convert_type` di `to_pandas_script()` menghasilkan perbedaan dtype/angka dibanding `src.cleaner` asli (ditindaklanjuti pada Entri 13).
+- **Modifikasi manual:** tidak ada; seluruh kode dan 9 tes langsung lulus.
+- **Tindak lanjut:** commit `PROMPT_LOG.md`, push branch `feat/marsha-history`, buka PR #37 (`Closes #11`), lalu perbaiki temuan review pada Entri 13.
+- **Commit terkait:** `8745f7d` feat: add step history with undo and pandas script export
+
 ### Entri 12
 - **Tanggal:** 28 Nov 2026
 - **Anggota:** Berwyn Izzut Taghyir
@@ -468,3 +520,65 @@
 - **Modifikasi manual:** tidak ada; kode dan tes ditempel apa adanya, `format="mixed"` dipertahankan
 - **Tindak lanjut:** PR `feat/berwyn-convert-type` → `main` dengan `Closes #9`; sampaikan ke Marshaniswah bahwa skrip ekspor `history.py` (PR #37) sebaiknya memanggil `convert_type` ini, bukan menulis ulang logikanya
 - **Commit terkait:** b6be756 (HEAD -> feat/berwyn-convert-type) feat: add convert_type with Indonesian number format
+
+### Entri 13
+- **Tanggal:** 28 Nov 2026, 14.27 WIB
+- **Anggota:** Marshaniswah
+- **Alat LLM:** Gemini 4 Neon
+- **Teknik:** Role prompting, Context setting, Iterative refinement, Few-shot prompting, Constraint prompting, Output formatting
+- **Tujuan prompt:** memperbaiki seluruh temuan review PR #37 pada `src/history.py`, `tests/test_history.py`, dan menyelesaikan konflik `PROMPT_LOG.md` dengan `origin/main` setelah seluruh 5 fungsi `src/cleaner.py` tersedia
+- **Prompt lengkap:**
+  ```
+  Kamu adalah senior Python developer yang ahli pandas dan clean architecture.
+
+  KONTEKS
+  Branch feat/marsha-history (PR #37) mengimplementasikan src/history.py dan tests/test_history.py.
+  Saat ini di origin/main seluruh 5 fungsi src/cleaner.py sudah lengkap (impute, drop_duplicates,
+  handle_outliers, standardize_text, dan convert_type terbaru dari PR #39), serta PROMPT_LOG.md
+  di main sudah berisi Entri 7–9 dan Entri 12.
+
+  TEMUAN REVIEW PR #37 (ITERATIVE REFINEMENT)
+  1. Skrip hasil History.to_pandas_script() untuk standardize_text tidak identik dengan
+     src.cleaner.standardize_text:
+     - Input [123.0, NaN, 7.0]: cleaner -> ['123', nan, '7'], skrip lama -> ['123.0', nan, '7.0']
+     - Input '  Jakarta   Selatan  ' dengan strip=False: berbeda hasil spasi & dtype (object vs str)
+     Akibatnya pd.testing.assert_frame_equal(clean_data(df), hasil) gagal.
+  2. Cabang skrip convert_type sebelumnya menulis logika sendiri yang berisiko beda dengan
+     src.cleaner.convert_type asli yang kini sudah tersedia di main.
+  3. Jika parameter lower/upper pada handle_outliers bertipe numpy scalar (mis. np.float64(0.5)),
+     repr() di skrip menghasilkan NameError: name 'np' is not defined.
+  4. Ada konflik PROMPT_LOG.md dengan main.
+
+  CONTOH KELUARAN SKRIP YANG DIHARAPKAN (FEW-SHOT)
+  Jika riwayat berisi:
+  1) Step("standardize_text", "kota", {"lower": True, "strip": False})
+  2) Step("convert_type", "harga", {"target": "float"})
+  3) Step("handle_outliers", "harga", {"lower": np.float64(0.5), "upper": np.float64(100.0), "action": "cap"})
+  Maka to_pandas_script() mengimpor fungsi yang dipakai dari src.cleaner dan memanggilnya langsung:
+  - df = standardize_text(df, 'kota', lower=True, strip=False)
+  - df, _ = convert_type(df, 'harga', target='float')
+  - df = handle_outliers(df, 'harga', lower=0.5, upper=100.0, action='cap')
+  Sehingga saat dieksekusi ulang pada df awal, hasilnya 100% identik (pd.testing.assert_frame_equal).
+
+  BATASAN
+  - Merge origin/main ke feat/marsha-history dulu.
+  - Di PROMPT_LOG.md: pertahankan Entri 7–9 dan 12 dari main apa adanya, ubah entri history awal
+    menjadi Entri 10 (| 10 |, [lihat #10](#entri-10), ### Entri 10).
+  - Normalisasi nilai scalar numpy (np.floating/np.integer/np.bool_) di params menjadi tipe Python
+    bawaan (float/int/bool) agar aman di skrip.
+  - Ganti semua fake_* di tests/test_history.py dengan fungsi asli dari src/cleaner.py untuk kelima
+    aksi, dan tambahkan tes regresi untuk: standardize_text ([123.0, NaN, 7.0] dan strip=False),
+    convert_type (int, float, datetime, str), serta handle_outliers dengan lower/upper np.float64.
+  - Python 3.12, pandas 3.1.1; tanpa library baru; src/history.py tetap tanpa impor streamlit.
+  - Jalankan python -m pytest -v dan pastikan seluruh tes lulus.
+
+  FORMAT JAWABAN
+  1) Ringkasan perubahan minimal per file (src/history.py, tests/test_history.py, PROMPT_LOG.md).
+  2) Hasil pengujian pytest lengkap.
+  ```
+- **Ringkasan respons:** LLM me-merge `origin/main` ke `feat/marsha-history` dan menyelesaikan konflik `PROMPT_LOG.md` (mempertahankan Entri 7–9 & 12 dari `main` serta menomori entri history awal sebagai Entri 10); merefaktor `_kode_langkah_pandas` dan `History.to_pandas_script()` di `src/history.py` agar mengimpor dan memanggil langsung fungsi asli `src.cleaner` serta menambahkan `_normalisasi_nilai()` untuk scalar numpy; mengganti seluruh `fake_*` di `tests/test_history.py` dengan fungsi `src/cleaner.py` asli dan menambah tes regresi untuk `standardize_text` (`[123.0, NaN, 7.0]` & `strip=False`), `convert_type` (`int`/`float`/`datetime`/`str`), `handle_outliers` dengan `np.float64`, serta pipeline 5 aksi end-to-end. Hasil `python -m pytest -v`: 89 passed dalam 5,51 detik.
+- **Hasil:** Berhasil
+- **Analisis error (jika ada):** tidak ada error pada iterasi perbaikan ini. Mengganti duplikasi logika pandas di skrip ekspor dengan pemanggilan langsung fungsi `src.cleaner` menghilangkan seluruh perbedaan dtype/edge case sekaligus memendekkan kode generator secara signifikan.
+- **Modifikasi manual:** tidak ada perubahan tambahan setelah seluruh 89 tes lulus.
+- **Tindak lanjut:** push branch `feat/marsha-history` agar PR #37 siap direview ulang dan di-merge.
+- **Commit terkait:** `6b7d1fe` fix: call src.cleaner functions in exported script and normalize numpy params (merge `origin/main`: `f2d3122`)
