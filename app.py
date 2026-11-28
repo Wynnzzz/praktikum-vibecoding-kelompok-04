@@ -177,7 +177,7 @@ class _StubHistory:
         if not self._snapshots:
             raise IndexError("Belum ada langkah pembersihan untuk dibatalkan.")
         self._steps.pop()
-        return self._snapshots.pop()
+        return self._snapshots.pop().copy()
 
     def to_log(self) -> list[dict[str, Any]]:
         return [
@@ -186,7 +186,7 @@ class _StubHistory:
                 "waktu": s.timestamp,
                 "aksi": s.action,
                 "kolom": s.column if s.column is not None else "(semua)",
-                "parameter": str(s.params),
+                "parameter": dict(s.params),
                 "baris_sebelum": s.rows_before,
                 "baris_sesudah": s.rows_after,
             }
@@ -241,6 +241,16 @@ def _init_session_state() -> None:
             st.session_state[key] = val
 
 
+def _reset_dataset_state() -> None:
+    """Mengosongkan state dataset saat file dihapus atau gagal dimuat."""
+    st.session_state["file_id"] = None
+    st.session_state["df_original"] = None
+    st.session_state["df_current"] = None
+    st.session_state["df_prev"] = None
+    st.session_state["history"] = _StubHistory()
+    st.session_state["last_info"] = None
+
+
 # =============================================================================
 # BAGIAN UI STREAMLIT
 # =============================================================================
@@ -278,8 +288,9 @@ def main() -> None:
         )
         encoding_opsi = st.selectbox(
             "Encoding file",
-            options=["Otomatis", "utf-8", "utf-8-sig", "latin-1"],
+            options=["Otomatis", "utf-8", "utf-8-sig", "cp1252", "latin-1"],
             index=0,
+            help="Urutan otomatis: BOM utf-8-sig / utf-8 → cp1252 → latin-1.",
         )
 
     # -------------------------------------------------------------------------
@@ -291,7 +302,10 @@ def main() -> None:
         type=["csv", "xlsx"],
     )
 
-    if uploaded is not None:
+    if uploaded is None:
+        if st.session_state["file_id"] is not None:
+            _reset_dataset_state()
+    else:
         file_id = (
             uploaded.name,
             uploaded.size,
@@ -311,12 +325,13 @@ def main() -> None:
                     encoding=enc_val,
                 )
             except StubLoadError as err:
+                _reset_dataset_state()
                 st.error(str(err))
                 return
 
-            # df_original disimpan sekali dan tidak pernah diubah
+            # df_original disimpan sebagai salinan terpisah dan tidak pernah diubah
             st.session_state["file_id"] = file_id
-            st.session_state["df_original"] = df_loaded
+            st.session_state["df_original"] = df_loaded.copy()
             st.session_state["df_current"] = df_loaded.copy()
             st.session_state["df_prev"] = None
             st.session_state["history"] = _StubHistory()
@@ -350,10 +365,19 @@ def main() -> None:
             st.info("Tidak ada kolom numerik yang terdeteksi.")
         else:
             c_out1, c_out2, c_out3 = st.columns(3)
-            kolom_out = c_out1.selectbox("Kolom numerik", options=kolom_numerik)
-            metode_out = c_out2.selectbox("Metode", options=["iqr", "zscore"])
+            kolom_out = c_out1.selectbox(
+                "Kolom numerik", options=kolom_numerik, key="out_det_col"
+            )
+            metode_out = c_out2.selectbox(
+                "Metode", options=["iqr", "zscore"], key="out_det_method"
+            )
             default_thr = 1.5 if metode_out == "iqr" else 3.0
-            ambang_out = c_out3.number_input("Ambang (threshold)", value=default_thr, min_value=0.1)
+            ambang_out = c_out3.number_input(
+                "Ambang (threshold)",
+                value=default_thr,
+                min_value=0.1,
+                key=f"out_det_threshold_{metode_out}",
+            )
             mask, lower, upper = _stub_detect_outliers(
                 df_current, kolom_out, method=metode_out, threshold=float(ambang_out)
             )
@@ -375,32 +399,86 @@ def main() -> None:
             "standardize_text",
             "convert_type",
         ],
+        key="aksi_pilihan",
     )
 
     kolom_pilihan: str | list[str] | None = None
     params: dict[str, Any] = {}
+    aksi_siap = True
 
     if aksi == "impute":
-        kolom_pilihan = st.selectbox("Kolom target", options=df_current.columns.tolist())
-        params["strategy"] = st.selectbox("Strategi imputasi", options=["mean", "median", "mode", "drop"])
+        kolom_pilihan = st.selectbox(
+            "Kolom target", options=df_current.columns.tolist(), key="aksi_impute_col"
+        )
+        params["strategy"] = st.selectbox(
+            "Strategi imputasi",
+            options=["mean", "median", "mode", "drop"],
+            key="aksi_impute_strategy",
+        )
     elif aksi == "drop_duplicates":
-        subset = st.multiselect("Subset kolom (kosongkan untuk seluruh kolom)", options=df_current.columns.tolist())
+        subset = st.multiselect(
+            "Subset kolom (kosongkan untuk seluruh kolom)",
+            options=df_current.columns.tolist(),
+            key="aksi_dup_subset",
+        )
         kolom_pilihan = subset if subset else None
         params["subset"] = kolom_pilihan
     elif aksi == "handle_outliers":
-        kolom_pilihan = st.selectbox("Kolom numerik", options=df_current.columns.tolist())
-        params["action"] = st.selectbox("Aksi outlier", options=["cap", "remove"])
-        params["lower"] = 0.0
-        params["upper"] = 0.0
+        kolom_numerik_aksi = df_current.select_dtypes(include="number").columns.tolist()
+        if not kolom_numerik_aksi:
+            st.warning("Tidak ada kolom numerik untuk penanganan outlier.")
+            aksi_siap = False
+        else:
+            kolom_pilihan = st.selectbox(
+                "Kolom numerik", options=kolom_numerik_aksi, key="aksi_out_col"
+            )
+            c_ao1, c_ao2, c_ao3 = st.columns(3)
+            metode_aksi = c_ao1.selectbox(
+                "Metode deteksi", options=["iqr", "zscore"], key="aksi_out_method"
+            )
+            default_thr_aksi = 1.5 if metode_aksi == "iqr" else 3.0
+            ambang_aksi = c_ao2.number_input(
+                "Ambang (threshold)",
+                value=default_thr_aksi,
+                min_value=0.1,
+                key=f"aksi_out_threshold_{metode_aksi}",
+            )
+            params["action"] = c_ao3.selectbox(
+                "Aksi outlier", options=["cap", "remove"], key="aksi_out_action"
+            )
+            _, lower_aksi, upper_aksi = _stub_detect_outliers(
+                df_current,
+                kolom_pilihan,
+                method=metode_aksi,
+                threshold=float(ambang_aksi),
+            )
+            params["lower"] = float(lower_aksi)
+            params["upper"] = float(upper_aksi)
+            st.caption(
+                f"Batas terhitung ({metode_aksi}): bawah=`{params['lower']}`, "
+                f"atas=`{params['upper']}`"
+            )
     elif aksi == "standardize_text":
-        kolom_pilihan = st.selectbox("Kolom teks", options=df_current.columns.tolist())
-        params["lower"] = st.checkbox("Ubah ke huruf kecil", value=True)
-        params["strip"] = st.checkbox("Hapus spasi awal/akhir & spasi ganda", value=True)
+        kolom_pilihan = st.selectbox(
+            "Kolom teks", options=df_current.columns.tolist(), key="aksi_text_col"
+        )
+        params["lower"] = st.checkbox(
+            "Ubah ke huruf kecil", value=True, key="aksi_text_lower"
+        )
+        params["strip"] = st.checkbox(
+            "Hapus spasi awal/akhir & spasi ganda", value=True, key="aksi_text_strip"
+        )
     elif aksi == "convert_type":
-        kolom_pilihan = st.selectbox("Kolom target", options=df_current.columns.tolist())
-        params["target"] = st.selectbox("Tipe tujuan", options=["int", "float", "datetime", "str"])
+        kolom_pilihan = st.selectbox(
+            "Kolom target", options=df_current.columns.tolist(), key="aksi_conv_col"
+        )
+        params["target"] = st.selectbox(
+            "Tipe tujuan",
+            options=["int", "float", "datetime", "str"],
+            key="aksi_conv_target",
+        )
 
-    if st.button("Terapkan Aksi (Stub)", type="primary"):
+    if st.button("Terapkan Aksi (Stub)", type="primary", disabled=not aksi_siap):
         df_sebelum = df_current.copy()
         info_pesan = f"Aksi '{aksi}' dijalankan dalam mode stub (data tidak berubah)."
 
@@ -450,12 +528,18 @@ def main() -> None:
     if not log_items:
         st.caption("Belum ada langkah pembersihan yang diterapkan.")
     else:
-        st.dataframe(pd.DataFrame(log_items), width="stretch")
+        log_tampil = [
+            {**item, "parameter": str(item["parameter"])} for item in log_items
+        ]
+        st.dataframe(pd.DataFrame(log_tampil), width="stretch")
         if st.button("Undo Langkah Terakhir (Stub)"):
-            st.session_state["df_current"] = st.session_state["history"].undo()
-            st.session_state["df_prev"] = None
-            st.session_state["last_info"] = "Langkah terakhir dibatalkan (stub)."
-            st.rerun()
+            try:
+                st.session_state["df_current"] = st.session_state["history"].undo()
+                st.session_state["df_prev"] = None
+                st.session_state["last_info"] = "Langkah terakhir dibatalkan (stub)."
+                st.rerun()
+            except IndexError as err:
+                st.warning(str(err))
 
     # -------------------------------------------------------------------------
     # Bagian 6: Perbandingan Laporan Kualitas Sebelum vs Sesudah (AC2)

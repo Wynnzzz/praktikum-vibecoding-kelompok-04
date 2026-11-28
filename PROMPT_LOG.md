@@ -13,8 +13,10 @@
 | 8 | 27 Nov 2026 | Berwyn | Claude (chat baru) | Baseline: prompt singkat `standardize_text` tanpa teknik | [lihat #8](#entri-8) | Fungsi lulus 5 contoh data `kota` di Colab, tanpa tes dan tanpa aturan tepi | Berhasil | Perbaiki dengan few-shot + constraint (Entri 9) |
 | 9 | 27 Nov 2026 | Berwyn | Claude | Perbaikan Entri 8: `standardize_text` dengan contoh wajib + tes | [lihat #9](#entri-9) | Fungsi + 10 tes pytest; perilaku `strip=False`, NaN, dan angka terkunci oleh tes | Berhasil | PR `Closes #8`; lanjut `convert_type` (#9) |
 | 10 | 27 Nov 2026 | Marshaniswah | Gemini 4 Neon | Mengimplementasikan `src/history.py` (`Step`, `History`) + 9 unit test (#11) | [lihat #10](#entri-10) | `Step` + `History` (`apply`, `undo`, `to_log`, `to_pandas_script`) dan 9 tes pytest langsung lulus 47/47 di percobaan pertama | Berhasil | Push `feat/marsha-history`, buka PR review (#11) |
+| 11 | 27 Nov 2026 | Marshaniswah | Gemini 4 Neon | Perbaikan Entri 4 (Sesudah): self-review & perbaikan `app.py` | [lihat #11](#entri-11) | 5 temuan nyata di `app.py` diperbaiki (`cp1252`, reset state, `handle_outliers` numerik, `key` unik, undo aman); `AppTest` & `pytest` lulus | Berhasil | Push `fix/marsha-app-self-review` (PR #38) |
 | 12 | 28 Nov 2026 | Berwyn | Claude | Membuat `convert_type` untuk format angka Indonesia | [lihat #12](#entri-12) | Fungsi + 14 tes pytest; `format="mixed"` ditambahkan karena tanggal format campur gagal terbaca | Berhasil | PR `Closes #9`; modul cleaner F4 lengkap |
 | 13 | 28 Nov 2026 | Marshaniswah | Gemini 4 Neon | Memperbaiki PR #37 (`history.py` panggil `src.cleaner` asli + normalisasi numpy + konflik log) | [lihat #13](#entri-13) | `to_pandas_script()` memanggil fungsi asli `src.cleaner`, normalisasi scalar numpy, seluruh `fake_*` diganti tes cleaner asli + regresi (89/89 lulus) | Berhasil | Push ke `feat/marsha-history`, minta review ulang di PR #37 |
+| 14 | 28 Nov 2026 | Marshaniswah | Gemini 4 Neon | Memperbaiki regresi key threshold outlier & deskripsi PR #38 | [lihat #14](#entri-14) | Key `number_input` diubah memakai nama metode (`_{metode}`), terverifikasi `AppTest` 1.5 ↔ 3.0 dan `pytest` 89/89 lulus; deskripsi PR #38 dilengkapi | Berhasil | Push ke `fix/marsha-app-self-review`, minta review ulang Berwyn di PR #38 |
 
 ## Detail
 
@@ -478,6 +480,44 @@
 - **Tindak lanjut:** commit `PROMPT_LOG.md`, push branch `feat/marsha-history`, buka PR #37 (`Closes #11`), lalu perbaiki temuan review pada Entri 13.
 - **Commit terkait:** `8745f7d` feat: add step history with undo and pandas script export
 
+### Entri 11
+- **Tanggal:** 27 Nov 2026, 19.07 WIB
+- **Anggota:** Marshaniswah
+- **Alat LLM:** Gemini 4 Neon
+- **Teknik:** Role prompting, Context setting, Self-review, Constraint prompting, Output formatting
+- **Tujuan prompt:** pasangan "Sesudah" dari Entri 4 — melakukan self-review menyeluruh dan perbaikan minimal pada `app.py` (kesesuaian `SPEC.md` pasca PR #35, manajemen `st.session_state`, dan kompatibilitas Streamlit 1.67.0)
+- **Prompt lengkap:**
+  ```
+  Kamu adalah senior Python & Streamlit developer yang teliti pada arsitektur UI, manajemen state, dan kompatibilitas versi library.
+
+  KONTEKS
+  File app.py saat ini adalah kerangka M2 aplikasi "Asisten Pembersihan Data" (Python 3.12, Streamlit 1.67.0, pandas 3.1.1) yang sebelumnya dibuat dengan prompt singkat ("03 dulu" pada Entri 4).
+  Setelah PR #35 di-merge, SPEC.md dan src/loader.py memperbarui urutan encoding otomatis menjadi BOM utf-8-sig / utf-8 -> cp1252 -> latin-1.
+
+  TUGAS (SELF-REVIEW & PERBAIKAN)
+  Lakukan self-review menyeluruh terhadap app.py saat ini untuk memeriksa:
+  1. Kesesuaian opsi UI dan kontrak stub dengan SPEC.md terbaru (termasuk opsi encoding cp1252 di sidebar serta parameter lower/upper pada aksi handle_outliers).
+  2. Risiko bug manajemen st.session_state (pastikan df_original tidak pernah termutasi, state bersih saat ganti file atau gagal muat file, dan aman saat undo berulang).
+  3. Kompatibilitas API Streamlit 1.67.0 (tidak ada parameter deprecated seperti use_container_width) dan pembatasan pratinjau head(100) untuk 50.000 baris.
+
+  BATASAN
+  - Python 3.12, Streamlit 1.67.0, pandas 3.1.1; tanpa menambah library baru di requirements.txt.
+  - Tetap gunakan stub untuk modul yang belum masuk tahap integrasi M4 (jangan mengimpor modul yang belum lengkap).
+  - Pertahankan seluruh 7 bagian alur UI (F1–F6 + AC2) tetap utuh.
+  - Verifikasi ulang hasil perbaikan dengan Streamlit AppTest (state kosong, data dimuat, aksi, undo) dan pytest.
+
+  FORMAT JAWABAN
+  1) Daftar temuan self-review bernomor (masalah + lokasi + dampaknya).
+  2) Perbaikan minimal pada app.py tanpa menulis ulang bagian yang sudah benar.
+  3) Ringkasan hasil uji AppTest dan pytest setelah perbaikan.
+  ```
+- **Ringkasan respons:** LLM mengidentifikasi 5 temuan nyata pada `app.py` hasil Entri 4 dan menerapkan perbaikan minimal: (1) menambahkan `cp1252` sebelum `latin-1` pada opsi encoding sidebar sesuai `SPEC.md` pasca PR #35; (2) menambahkan `_reset_dataset_state()` agar state dataset lama bersih saat file dihapus (`uploaded is None`) atau gagal dimuat (`StubLoadError`), serta menyimpan `df_loaded.copy()` pada `df_original`; (3) membatasi aksi `handle_outliers` hanya ke kolom numerik dengan metode/threshold dan batas `lower`/`upper` dari `_stub_detect_outliers` (bukan hardcoded `0.0`); (4) menambahkan `key` unik pada widget Bagian 2 (`out_det_*`) dan Bagian 3 (`aksi_*`) agar tidak memicu `StreamlitDuplicateElementId`; (5) mengembalikan `.copy()` di `_StubHistory.undo()`, membungkus klik tombol Undo dengan `try ... except IndexError`, dan menyelaraskan `to_log()` mengembalikan `dict` dengan tampilan string aman di `st.dataframe`. Hasil `pytest` dan Streamlit `AppTest` (state kosong, data dimuat, `handle_outliers`, undo, dan dataset khusus teks) seluruhnya lulus tanpa error maupun deprecation warning.
+- **Hasil:** Berhasil
+- **Analisis error (jika ada):** tidak ada error pada iterasi perbaikan ini. **Perbandingan dengan Entri 4 (Sebelum vs Sesudah):** prompt singkat `"03 dulu"` pada Entri 4 memang menghasilkan kerangka awal cepat, tetapi menyisakan 5 celah kualitas UI/state (`cp1252` tertinggal, state lama tidak di-reset saat hapus/gagal unggah, `handle_outliers` mengizinkan kolom teks + batas `0.0`, potensi `StreamlitDuplicateElementId`, dan `undo()` tanpa `.copy()`). Prompt self-review terstruktur pada Entri 11 menemukan dan menutup seluruh celah tersebut dalam satu iterasi terverifikasi `AppTest`.
+- **Modifikasi manual:** tidak ada perubahan tambahan setelah `AppTest` dan `pytest` lulus.
+- **Tindak lanjut:** sinkronkan `fix/marsha-app-self-review` dengan `origin/main` (setelah PR #37 di-merge), commit Entri 11 di `PROMPT_LOG.md`, push, dan siapkan PR #38 untuk review.
+- **Commit terkait:** `43ab4eb` fix: refine app.py state management, cp1252 option, and outlier controls
+
 ### Entri 12
 - **Tanggal:** 28 Nov 2026
 - **Anggota:** Berwyn Izzut Taghyir
@@ -582,3 +622,50 @@
 - **Modifikasi manual:** tidak ada perubahan tambahan setelah seluruh 89 tes lulus.
 - **Tindak lanjut:** push branch `feat/marsha-history` agar PR #37 siap direview ulang dan di-merge.
 - **Commit terkait:** `6b7d1fe` fix: call src.cleaner functions in exported script and normalize numpy params (merge `origin/main`: `f2d3122`)
+
+### Entri 14
+- **Tanggal:** 28 Nov 2026, 15.06 WIB
+- **Anggota:** Marshaniswah
+- **Alat LLM:** Gemini 4 Neon
+- **Teknik:** Role prompting, Context setting, Iterative refinement, Constraint prompting, Output formatting
+- **Tujuan prompt:** memperbaiki regresi key statis pada `st.number_input` ambang outlier di `app.py` hasil review PR #38 serta melengkapi deskripsi PR #38
+- **Prompt lengkap:**
+  ```
+  Kamu adalah senior Python & Streamlit developer yang teliti pada perilaku widget state di Streamlit 1.67.
+
+  KONTEKS
+  Branch fix/marsha-app-self-review (PR #38) sudah tersinkron dengan origin/main dan sudah memuat
+  Entri 11 di PROMPT_LOG.md. Namun review PR #38 menemukan 1 regresi pada app.py serta deskripsi
+  PR #38 yang masih berupa template kosong.
+
+  TEMUAN REVIEW PR #38 (ITERATIVE REFINEMENT)
+  1. Regresi widget threshold outlier di app.py:
+     Penambahan key statis key="out_det_threshold" (Bagian 2) dan key="aksi_out_threshold"
+     (Bagian 3) pada st.number_input membuat Streamlit mempertahankan nilai lama 1.5 ketika
+     metode diganti dari "iqr" ke "zscore" (seharusnya default berubah menjadi 3.0).
+     Dampaknya, z-score berisiko memakai ambang |z| > 1.5 dan menghapus data normal.
+  2. Deskripsi PR #38 di GitHub masih berupa template kosong, perlu diisi ringkasan perubahan,
+     kaitan issue (terkait #3 dan persiapan menuju #17, bukan Closes #17), dan checklist nyata.
+
+  BATASAN
+  - Perbaiki hanya kedua st.number_input ambang outlier di app.py dengan menyertakan nama metode
+    pada key: key=f"out_det_threshold_{metode_out}" dan key=f"aksi_out_threshold_{metode_aksi}".
+  - Jangan ubah bagian lain di app.py.
+  - Verifikasi dengan Streamlit AppTest bahwa mengganti metode "iqr" -> "zscore" -> "iqr" pada
+    Bagian 2 dan Bagian 3 benar-benar mengubah nilai ambang 1.5 -> 3.0 -> 1.5, dan tetap tanpa
+    StreamlitDuplicateElementId.
+  - Jalankan python -m pytest -q dan pastikan seluruh 89 tes lulus.
+  - Commit perbaikan app.py, tambahkan Entri 14 di PROMPT_LOG.md (Gemini 4 Neon), perbarui
+    deskripsi PR #38 via gh pr edit 38, lalu push ke fix/marsha-app-self-review.
+
+  FORMAT JAWABAN
+  1) Ringkasan perubahan minimal pada app.py dan deskripsi PR #38.
+  2) Hasil verifikasi AppTest (pergantian metode iqr <-> zscore) dan pytest.
+  ```
+- **Ringkasan respons:** LLM memperbarui 2 baris `key` pada `st.number_input` di `app.py` menjadi `key=f"out_det_threshold_{metode_out}"` (Bagian 2) dan `key=f"aksi_out_threshold_{metode_aksi}"` (Bagian 3) tanpa menyentuh bagian lain, memverifikasi transisi `iqr` → `zscore` → `iqr` menghasilkan ambang `1.5` → `3.0` → `1.5` pada kedua bagian lewat Streamlit `AppTest` tanpa error, memastikan `python -m pytest -q` lulus 89/89 (2,34 detik), serta memperbarui deskripsi PR #38.
+- **Hasil:** Berhasil
+- **Analisis error (jika ada):** regresi sebelumnya muncul pada Entri 11 karena penambahan `key` statis pada `st.number_input` yang nilai default-nya bergantung pada pilihan metode; Streamlit mengunci state widget per `key` sehingga `value=3.0` terabaikan saat metode diganti ke `zscore`. Menyertakan nama metode ke dalam `key` memisahkan state IQR dan z-score secara bersih.
+- **Modifikasi manual:** tidak ada perubahan tambahan setelah `AppTest` dan `pytest` lulus.
+- **Tindak lanjut:** push commit perbaikan + Entri 14 ke `fix/marsha-app-self-review` dan minta review ulang Berwyn di PR #38.
+- **Commit terkait:** `e73c1dd` fix: include outlier method in threshold widget keys so default updates
+
