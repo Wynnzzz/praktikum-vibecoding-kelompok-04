@@ -2,7 +2,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from src.cleaner import drop_duplicates, handle_outliers, impute, standardize_text
+from src.cleaner import drop_duplicates, handle_outliers, impute, standardize_text, convert_type
 
 
 @pytest.fixture
@@ -243,3 +243,95 @@ def test_standardize_text_input_tidak_berubah(df_teks, lower, strip):
     cadangan = df_teks.copy()
     standardize_text(df_teks, "kota", lower=lower, strip=strip)
     pd.testing.assert_frame_equal(df_teks, cadangan)
+    
+@pytest.fixture
+def df_angka() -> pd.DataFrame:
+    return pd.DataFrame(
+        {"harga": ["1.234,5", "12", "3,75", "abc", "", None, 12.5]}
+    )
+
+
+def test_convert_type_float_format_indonesia(df_angka):
+    hasil, n_gagal = convert_type(df_angka, "harga", "float")
+    nilai = hasil["harga"].tolist()
+    assert nilai[0] == pytest.approx(1234.5)
+    assert nilai[1] == pytest.approx(12.0)
+    assert nilai[2] == pytest.approx(3.75)
+    assert nilai[6] == pytest.approx(12.5)
+    assert hasil["harga"].dtype == "float64"
+    assert n_gagal == 1
+
+
+def test_convert_type_float_teks_gagal_jadi_nan(df_angka):
+    hasil, _ = convert_type(df_angka, "harga", "float")
+    assert np.isnan(hasil.loc[3, "harga"])
+
+
+def test_convert_type_float_kosong_tidak_dihitung_gagal():
+    df = pd.DataFrame({"x": ["", "   ", None, np.nan]})
+    hasil, n_gagal = convert_type(df, "x", "float")
+    assert hasil["x"].isna().all()
+    assert n_gagal == 0
+
+
+def test_convert_type_float_titik_desimal_biasa():
+    df = pd.DataFrame({"x": ["12.5", "1.234"]})
+    hasil, n_gagal = convert_type(df, "x", "float")
+    assert hasil["x"].tolist() == pytest.approx([12.5, 1234.0])
+    assert n_gagal == 0
+
+
+def test_convert_type_int_nullable():
+    df = pd.DataFrame({"x": ["1.234", "12", None, "abc"]})
+    hasil, n_gagal = convert_type(df, "x", "int")
+    assert str(hasil["x"].dtype) == "Int64"
+    assert hasil.loc[0, "x"] == 1234
+    assert hasil.loc[1, "x"] == 12
+    assert pd.isna(hasil.loc[2, "x"])
+    assert pd.isna(hasil.loc[3, "x"])
+    assert n_gagal == 1
+
+
+def test_convert_type_int_pecahan_dihitung_gagal():
+    df = pd.DataFrame({"x": ["3,75", "4,0"]})
+    hasil, n_gagal = convert_type(df, "x", "int")
+    assert pd.isna(hasil.loc[0, "x"])
+    assert hasil.loc[1, "x"] == 4
+    assert n_gagal == 1
+
+
+def test_convert_type_datetime_dayfirst_dan_format_campur():
+    df = pd.DataFrame({"tgl": ["27/11/2026", "2026-11-28", "01-12-2026", "bukan", None]})
+    hasil, n_gagal = convert_type(df, "tgl", "datetime")
+    assert hasil.loc[0, "tgl"] == pd.Timestamp("2026-11-27")
+    assert hasil.loc[1, "tgl"] == pd.Timestamp("2026-11-28")
+    assert hasil.loc[2, "tgl"] == pd.Timestamp("2026-12-01")
+    assert pd.isna(hasil.loc[3, "tgl"])
+    assert pd.isna(hasil.loc[4, "tgl"])
+    assert n_gagal == 1
+
+
+def test_convert_type_str():
+    df = pd.DataFrame({"kode": [123.0, np.nan, 7.5]})
+    hasil, n_gagal = convert_type(df, "kode", "str")
+    assert hasil.loc[0, "kode"] == "123"
+    assert pd.isna(hasil.loc[1, "kode"])
+    assert hasil.loc[2, "kode"] == "7.5"
+    assert n_gagal == 0
+
+
+def test_convert_type_target_tidak_dikenal(df_angka):
+    with pytest.raises(ValueError, match="tidak dikenal"):
+        convert_type(df_angka, "harga", "bool")
+
+
+def test_convert_type_kolom_tidak_ada(df_angka):
+    with pytest.raises(KeyError, match="tidak ditemukan"):
+        convert_type(df_angka, "gaji", "float")
+
+
+@pytest.mark.parametrize("target", ["int", "float", "datetime", "str"])
+def test_convert_type_input_tidak_berubah(df_angka, target):
+    cadangan = df_angka.copy()
+    convert_type(df_angka, "harga", target)
+    pd.testing.assert_frame_equal(df_angka, cadangan)

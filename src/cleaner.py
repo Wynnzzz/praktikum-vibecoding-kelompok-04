@@ -185,3 +185,100 @@ def standardize_text(
     hasil[col] = seri
     return hasil
 
+TARGET_KONVERSI = ("int", "float", "datetime", "str")
+
+# Angka format Indonesia: ribuan bertitik (kelompok 3 digit), desimal koma.
+_POLA_ANGKA_ID = re.compile(r"^[+-]?(?:\d{1,3}(?:\.\d{3})+|\d+)(?:,\d+)?$")
+
+
+def _kosong(nilai: object) -> bool:
+    """True jika nilai dianggap kosong: NaN/None/NaT atau teks berisi spasi saja."""
+    if isinstance(nilai, str):
+        return nilai.strip() == ""
+    return bool(pd.isna(nilai))
+
+
+def _ke_float(nilai: object) -> float:
+    """Mengubah satu nilai menjadi float; mengembalikan NaN jika gagal.
+
+    Teks dibaca dengan format Indonesia lebih dulu ("1.234,5" -> 1234.5).
+    Teks yang tidak cocok format Indonesia dicoba sebagai angka biasa
+    ("12.5" -> 12.5).
+    """
+    if isinstance(nilai, bool):
+        return float("nan")
+    if isinstance(nilai, (int, float)):
+        return float(nilai)
+    teks = str(nilai).strip()
+    if _POLA_ANGKA_ID.match(teks):
+        teks = teks.replace(".", "").replace(",", ".")
+    try:
+        return float(teks)
+    except ValueError:
+        return float("nan")
+
+
+def convert_type(
+    df: pd.DataFrame, col: str, target: str
+) -> tuple[pd.DataFrame, int]:
+    """Mengonversi tipe data satu kolom dan menghitung nilai yang gagal.
+
+    Nilai kosong (NaN/None/teks kosong) tetap kosong dan tidak dihitung
+    gagal. Nilai berisi yang tidak bisa dikonversi menjadi kosong dan
+    dihitung gagal.
+
+    Args:
+        df: DataFrame sumber. Tidak diubah.
+        col: Nama kolom yang dikonversi.
+        target: "int", "float", "datetime", atau "str".
+            - "float": format Indonesia ("1.234,5" -> 1234.5), lalu angka biasa.
+            - "int": seperti "float", lalu dtype "Int64"; nilai berpecahan
+              (mis. 3,75) dihitung gagal.
+            - "datetime": ``pd.to_datetime(errors="coerce", dayfirst=True,
+              format="mixed")`` agar format tanggal campuran tetap terbaca.
+            - "str": teks; float bulat ditulis tanpa ``.0``, NaN tetap NaN.
+
+    Returns:
+        Tuple ``(df_baru, n_gagal)``.
+
+    Raises:
+        KeyError: Kolom tidak ada di DataFrame.
+        ValueError: Target tidak dikenal.
+    """
+    if col not in df.columns:
+        raise KeyError(f"Kolom '{col}' tidak ditemukan di data")
+    if target not in TARGET_KONVERSI:
+        raise ValueError(
+            f"Target '{target}' tidak dikenal, pilih salah satu: "
+            + ", ".join(TARGET_KONVERSI)
+        )
+
+    hasil = df.copy()
+    seri = hasil[col].astype(object)
+    terisi = ~seri.map(_kosong).astype(bool)
+
+    if target == "str":
+        baru = seri.copy()
+        baru[terisi] = seri[terisi].map(_ke_teks)
+        baru[~terisi] = float("nan")
+        hasil[col] = baru
+        return hasil, 0
+
+    if target == "datetime":
+        baru = pd.to_datetime(
+            seri.where(terisi), errors="coerce", dayfirst=True, format="mixed"
+        )
+    else:
+        angka = seri.where(terisi).map(
+            lambda v: _ke_float(v) if not _kosong(v) else float("nan")
+        ).astype(float)
+        if target == "int":
+            pecahan = angka.notna() & (angka % 1 != 0)
+            angka = angka.mask(pecahan)
+            baru = angka.astype("Int64")
+        else:
+            baru = angka
+
+    n_gagal = int((terisi & baru.isna()).sum())
+    hasil[col] = baru
+    return hasil, n_gagal
