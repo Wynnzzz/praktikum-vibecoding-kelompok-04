@@ -9,6 +9,12 @@
 | 4 | 27 Nov 2026 | Marshaniswah | Gemini 4 Neon | Menyiapkan `requirements.txt` dipin + kerangka `app.py` stub (#3) | [lihat #4](#entri-4) | `requirements.txt` (6 paket) + `app.py` 7 bagian UI; peringatan `use_container_width` diperbaiki saat `AppTest` | Berhasil | Push `feat/marsha-setup`, buka PR review Berwyn (#3) |
 | 5 | 27 Nov 2026 | Marshaniswah | Gemini 4 Neon | Mengimplementasikan `src/loader.py` + 15 unit test (#10) | [lihat #5](#entri-5) | `load_file` + `LoadError` + 15 tes; 1 tes CSV satu kolom sempat gagal akibat `csv.Sniffer`, diperbaiki hingga 33/33 lulus | Berhasil sebagian | Perbaiki guard delimiter 1 kolom, push `feat/marsha-loader`, buka PR review Berwyn (#10) |
 | 6 | 27 Nov 2026 | Marshaniswah | Gemini 4 Neon | Memperbaiki 4 temuan review PR #35 pada `src/loader.py` + 5 tes regresi | [lihat #6](#entri-6) | Perbaikan `dtype=str` saat desimal koma, pemisah tunggal 1 kolom, `cp1252` sebelum `latin-1`, fallback delimiter header, update `SPEC.md` + 20 tes loader (38/38 lulus) | Berhasil | Push ke `feat/marsha-loader`, minta review ulang Berwyn di PR #35 |
+| 7 | 26 Nov 2026 | Berwyn | Claude | Membuat `handle_outliers` dengan rencana edge case dulu | [lihat #7](#entri-7) | Rencana 3 poin, lalu fungsi + 12 tes; bug NA pada kolom `Int64` ditemukan dan diperbaiki saat pengujian | Berhasil | Lanjut `standardize_text` (#8) |
+| 8 | 27 Nov 2026 | Berwyn | Claude (chat baru) | Baseline: prompt singkat `standardize_text` tanpa teknik | [lihat #8](#entri-8) | Fungsi lulus 5 contoh data `kota` di Colab, tanpa tes dan tanpa aturan tepi | Berhasil | Perbaiki dengan few-shot + constraint (Entri 9) |
+| 9 | 27 Nov 2026 | Berwyn | Claude | Perbaikan Entri 8: `standardize_text` dengan contoh wajib + tes | [lihat #9](#entri-9) | Fungsi + 10 tes pytest; perilaku `strip=False`, NaN, dan angka terkunci oleh tes | Berhasil | PR `Closes #8`; lanjut `convert_type` (#9) |
+| 10 | 27 Nov 2026 | Marshaniswah | Gemini 4 Neon | Mengimplementasikan `src/history.py` (`Step`, `History`) + 9 unit test (#11) | [lihat #10](#entri-10) | `Step` + `History` (`apply`, `undo`, `to_log`, `to_pandas_script`) dan 9 tes pytest langsung lulus 47/47 di percobaan pertama | Berhasil | Push `feat/marsha-history`, buka PR review (#11) |
+| 12 | 28 Nov 2026 | Berwyn | Claude | Membuat `convert_type` untuk format angka Indonesia | [lihat #12](#entri-12) | Fungsi + 14 tes pytest; `format="mixed"` ditambahkan karena tanggal format campur gagal terbaca | Berhasil | PR `Closes #9`; modul cleaner F4 lengkap |
+| 13 | 28 Nov 2026 | Marshaniswah | Gemini 4 Neon | Memperbaiki PR #37 (`history.py` panggil `src.cleaner` asli + normalisasi numpy + konflik log) | [lihat #13](#entri-13) | `to_pandas_script()` memanggil fungsi asli `src.cleaner`, normalisasi scalar numpy, seluruh `fake_*` diganti tes cleaner asli + regresi (89/89 lulus) | Berhasil | Push ke `feat/marsha-history`, minta review ulang di PR #37 |
 
 ## Detail
 
@@ -132,7 +138,7 @@
 - **Analisis error (jika ada):** tidak ada error. Dibanding Entri 1, menempelkan isi file saat ini + membatasi format jawaban membuat LLM tidak menulis ulang `impute`, sehingga diff hanya berisi fungsi baru.
 - **Modifikasi manual:** tidak ada; kode ditempel apa adanya, normalisasi `subset` string dipertahankan
 - **Tindak lanjut:** PR `feat/berwyn-drop-duplicates` → `main` dengan `Closes #6`; lanjut `handle_outliers` (#7)
-- **Commit terkait:** 76931ad (HEAD -> feat/berwyn-drop-duplicates, origin/feat/berwyn-drop-duplicates, feat/berwyn-cleaner) feat: add drop_duplicates to cleaner
+- **Commit terkait:** `76931ad` feat: add drop_duplicates to cleaner
 
 ### Entri 3
 - **Tanggal:** 26 Nov 2026, 19.27 WIB
@@ -248,4 +254,331 @@
 - **Tindak lanjut:** push commit perbaikan + `PROMPT_LOG.md` ke `feat/marsha-loader` dan balas review Berwyn di PR #35 untuk review ulang.
 - **Commit terkait:** `76f3fb9` fix: handle thousands-only decimals, single-column commas, and cp1252 in loader
 
+### Entri 7
+- **Tanggal:** 26 Nov 2026
+- **Anggota:** Berwyn Izzut Taghyir
+- **Alat LLM:** Claude (Claude Code, model Opus 5.5)
+- **Teknik:** Chain of thought, Context setting, Constraint prompting
+- **Tujuan prompt:** membuat `handle_outliers(df, col, lower, upper, action)` di `src/cleaner.py`, dengan meminta LLM menjelaskan dulu perlakuan NaN, input tidak valid, dan daftar tes sebelum menulis kode
+- **Prompt lengkap:**
+  ```
+  Kontrak (dari SPEC.md):
+    handle_outliers(df, col, lower, upper, action) -> pd.DataFrame
+    action: "remove" (hapus baris di luar [lower, upper]) | "cap" (clip ke batas)
+  Batas lower/upper dihitung modul lain (IQR/z-score) dan dikirim sebagai angka.
 
+  Sebelum menulis kode, sebutkan dulu dalam poin singkat:
+  1. Bagaimana NaN diperlakukan pada remove dan cap (usulan: NaN dibiarkan).
+  2. Apa yang terjadi jika lower > upper atau kolom bukan numerik.
+  3. Tes apa saja yang dibutuhkan.
+  Setelah itu tulis fungsinya dengan gaya yang sama seperti kode berikut, beserta tesnya:
+
+  """Aksi pembersihan data (F4). Semua fungsi murni: input tidak pernah diubah."""
+
+  from __future__ import annotations
+
+  import pandas as pd
+  from pandas.api.types import is_numeric_dtype
+
+  STRATEGI_IMPUTASI = ("mean", "median", "mode", "drop")
+
+
+  def impute(df: pd.DataFrame, col: str, strategy: str) -> pd.DataFrame:
+      """Mengisi atau membuang nilai kosong (NaN) pada satu kolom.
+
+      Args:
+          df: DataFrame sumber. Tidak diubah.
+          col: Nama kolom yang diimputasi.
+          strategy: "mean" atau "median" (khusus kolom numerik), "mode"
+              (semua tipe), atau "drop" (hapus baris yang kosong di kolom ini).
+
+      Returns:
+          DataFrame baru hasil imputasi. Untuk "drop", indeks di-reset.
+          Untuk "mode" pada kolom tanpa modus (semua NaN), dikembalikan
+          salinan tanpa perubahan.
+
+      Raises:
+          KeyError: Kolom tidak ada di DataFrame.
+          ValueError: Strategi tidak dikenal, atau mean/median pada kolom
+              non-numerik.
+      """
+      if col not in df.columns:
+          raise KeyError(f"Kolom '{col}' tidak ditemukan di data")
+      if strategy not in STRATEGI_IMPUTASI:
+          raise ValueError(
+              f"Strategi '{strategy}' tidak dikenal, pilih salah satu: "
+              + ", ".join(STRATEGI_IMPUTASI)
+          )
+
+      hasil = df.copy()
+
+      if strategy == "drop":
+          return hasil.dropna(subset=[col]).reset_index(drop=True)
+
+      if strategy in ("mean", "median"):
+          if not is_numeric_dtype(hasil[col]):
+              raise ValueError(f"Kolom '{col}' bukan numerik, gunakan modus")
+          nilai = hasil[col].mean() if strategy == "mean" else hasil[col].median()
+      else:
+          modus = hasil[col].mode(dropna=True)
+          if modus.empty:
+              return hasil
+          nilai = modus.iloc[0]
+
+      hasil[col] = hasil[col].fillna(nilai)
+      return hasil
+
+  def drop_duplicates(
+      df: pd.DataFrame, subset: list[str] | None = None
+  ) -> pd.DataFrame:
+      """Menghapus baris duplikat dan mempertahankan kemunculan pertama.
+
+      Args:
+          df: DataFrame sumber. Tidak diubah.
+          subset: Daftar nama kolom acuan duplikat. ``None`` berarti
+              seluruh kolom dibandingkan.
+
+      Returns:
+          DataFrame baru tanpa baris duplikat, dengan indeks di-reset.
+
+      Raises:
+          KeyError: Ada kolom di ``subset`` yang tidak ditemukan di data.
+      """
+      if isinstance(subset, str):
+          subset = [subset]
+      if subset is not None:
+          hilang = [c for c in subset if c not in df.columns]
+          if hilang:
+              raise KeyError(
+                  "Kolom tidak ditemukan di data: "
+                  + ", ".join(f"'{c}'" for c in hilang)
+              )
+
+      hasil = df.copy()
+      return hasil.drop_duplicates(subset=subset, keep="first").reset_index(drop=True)
+  ```
+- **Ringkasan respons:** LLM menjawab rencana lebih dulu:
+  1. NaN tidak dianggap outlier. Pada `remove` baris NaN tidak dihapus, pada `cap` `clip()` membiarkan NaN. Batas bersifat inklusif.
+  2. `lower > upper`, kolom non-numerik, dan aksi tidak dikenal memicu `ValueError`; kolom tidak ada memicu `KeyError`. Semua validasi dilakukan sebelum `df.copy()`.
+  3. Daftar tes: remove, cap, NaN dibiarkan, batas inklusif, kolom `Int64` dengan NA, empat kasus error, dan input tidak berubah.
+
+  Setelah itu LLM menulis `AKSI_OUTLIER` + `handle_outliers` (remove memakai mask lalu `reset_index(drop=True)`, cap memakai `clip(lower, upper)`) dan 12 tes baru. LLM juga mencatat bahwa `cap` pada kolom integer dengan batas desimal mengubah kolom menjadi float. Hasil `python -m pytest tests/test_cleaner.py`: 30 passed.
+- **Hasil:** Berhasil
+- **Analisis error (jika ada):** saat LLM menguji draf pertamanya, `remove` pada kolom nullable `Int64` ikut membuang baris `<NA>`. Penyebabnya, perbandingan dengan `pd.NA` menghasilkan NA, bukan False, dan pandas memperlakukan NA di mask sebagai baris yang tidak dipilih. LLM memperbaikinya dengan `.fillna(False)` pada mask dan menambahkan tes `test_handle_outliers_remove_nullable_int`. Langkah "sebutkan rencana dulu" (chain of thought) membuat kasus NaN dipikirkan sejak awal, sehingga bug ini tertangkap sebelum kode ditempel ke repo.
+- **Modifikasi manual:** tidak ada; kode dan tes ditempel apa adanya
+- **Tindak lanjut:** PR `feat/berwyn-handle-outliers` → `main` dengan `Closes #7`; lanjut `standardize_text` (#8)
+- **Commit terkait:** `be4bddd` feat: add outlier capping and removal
+
+### Entri 8
+- **Tanggal:** 27 Nov 2026
+- **Anggota:** Berwyn Izzut Taghyir
+- **Alat LLM:** Claude (chat baru tanpa konteks proyek)
+- **Teknik:** — (baseline tanpa teknik, sebagai pembanding Entri 9)
+- **Tujuan prompt:** melihat hasil LLM bila hanya diberi permintaan singkat tanpa contoh, batasan, maupun konteks proyek
+- **Prompt lengkap:**
+  ```
+  Buat fungsi standardize_text(df, col, lower=True, strip=True) di pandas
+  untuk merapikan teks.
+  ```
+- **Ringkasan respons:** Merapikan teks pada satu atau beberapa kolom DataFrame.
+
+  Diuji di Google Colab pada `pd.DataFrame({"kota": ["  JAKARTA ", "jakarta", "Jakarta   Selatan", None, 123]})`:
+  ```
+  Hasil:
+  ['jakarta', 'jakarta', 'jakarta selatan', <NA>, '123']
+  baris 0: OK   dapat='jakarta'  harapan='jakarta'
+  baris 1: OK   dapat='jakarta'  harapan='jakarta'
+  baris 2: OK   dapat='jakarta selatan'  harapan='jakarta selatan'
+  baris 3: OK   dapat=<NA>  harapan=None
+  baris 4: OK   dapat='123'  harapan='123'
+  Input tidak berubah: True
+  Hasil objek baru  : True
+  ```
+- **Hasil:** Berhasil (5/5 contoh sesuai harapan, input tidak berubah)
+- **Analisis error (jika ada):** tidak ada error pada data uji. Namun prompt tidak menyebut perilaku `strip=False`, angka di kolom float (`123.0`), kolom yang tidak ada, maupun gaya `src/cleaner.py`, dan respons tidak menyertakan tes. Jadi hasil yang benar ini belum terkunci: perilaku di luar 5 contoh tadi belum diketahui. Nilai kosong muncul sebagai `<NA>` (tipe string pandas), bukan `NaN` seperti fungsi cleaner lain.
+- **Modifikasi manual:** tidak ada; kode hanya diuji di Colab, tidak dimasukkan ke repo
+- **Tindak lanjut:** tulis ulang prompt dengan contoh input → output wajib, aturan `lower=False`/`strip=False`, dan permintaan tes (Entri 9)
+- **Commit terkait:** — (tidak di-commit; hanya pembanding)
+
+### Entri 9
+- **Tanggal:** 27 Nov 2026
+- **Anggota:** Berwyn Izzut Taghyir
+- **Alat LLM:** Claude (Claude Code, model Opus 5.5)
+- **Teknik:** Few-shot, Constraint prompting, Context setting
+- **Tujuan prompt:** memperbaiki prompt Entri 8 agar perilaku `standardize_text` dikunci dengan contoh wajib dan tes pytest, sesuai gaya `src/cleaner.py`
+- **Prompt lengkap:**
+  ```
+  Tulis standardize_text(df, col, lower=True, strip=True) -> pd.DataFrame
+  untuk src/cleaner.py (fungsi murni, gaya sama dengan kode di bawah).
+
+  Contoh yang HARUS dipenuhi (lower=True, strip=True):
+    "  JAKARTA "          -> "jakarta"
+    "Jakarta   Selatan"   -> "jakarta selatan"   (spasi ganda jadi satu)
+    None / NaN            -> tetap NaN (bukan string "nan")
+    123 (angka)           -> "123"
+  Jika lower=False: "  JAKARTA " -> "JAKARTA".
+  Jika strip=False: spasi awal/akhir dibiarkan, tetapi spasi ganda di tengah tetap dirapikan.
+
+  Sertakan tes pytest untuk setiap contoh di atas.
+  ```
+- **Ringkasan respons:** LLM menulis `standardize_text` (validasi kolom dengan `KeyError`, `df.copy()`, nilai kosong tetap NaN, regex `(?<=\S)\s+(?=\S)` untuk merapikan spasi di tengah teks tanpa menyentuh spasi awal/akhir saat `strip=False`) dan helper `_ke_teks` agar angka di kolom float (`123.0`) menjadi `"123"`. LLM juga menulis 10 tes pytest: satu untuk tiap contoh wajib, kolom float bulat, `lower=False`, `strip=False`, kolom tidak ada, dan input tidak berubah. Hasil `python -m pytest tests/test_cleaner.py`: 40 passed; 50.000 baris diproses dalam ±0,04 detik.
+- **Hasil:** Berhasil
+- **Analisis error (jika ada):** prompt menyebut "kode di bawah", tetapi kodenya tidak ikut terkirim; LLM mengambil gaya dari `src/cleaner.py` yang sudah ada di repo. **Perbandingan dengan Entri 8:** pada 5 contoh data `kota`, kedua versi sama-sama benar. Bedanya, prompt 8 hanya menghasilkan fungsi tanpa jaminan. Prompt 9 (few-shot + constraint) membuat perilaku tepi dinyatakan eksplisit dan diuji: `strip=False`, angka float, kolom tidak ada, input tidak berubah. Prompt 9 juga membuat NaN konsisten dengan fungsi cleaner lain.
+- **Modifikasi manual:** tidak ada; kode dan tes ditempel apa adanya (hanya beda baris kosong)
+- **Tindak lanjut:** commit di `feat/berwyn-standardize-text`, PR ke `main` dengan `Closes #8`; lanjut `convert_type` (#9)
+- **Commit terkait:** `f4c5318` feat: add standardize_text to cleaner
+
+### Entri 10
+- **Tanggal:** 27 Nov 2026, 18.53 WIB
+- **Anggota:** Marshaniswah
+- **Alat LLM:** Gemini 4 Neon
+- **Teknik:** Role prompting, Context setting, Few-shot prompting, Constraint prompting, Output formatting
+- **Tujuan prompt:** mengimplementasikan `Step` dan `History` (`apply`, `undo`, `to_log`, `to_pandas_script`) di `src/history.py` beserta unit test `tests/test_history.py` sesuai kontrak `SPEC.md` dan Issue #11
+- **Prompt lengkap:**
+  ```
+  Kamu adalah senior Python developer yang ahli pandas dan clean architecture.
+
+  KONTEKS
+  Proyek Streamlit "Asisten Pembersihan Data". Modul src/history.py harus mengikuti
+  kontrak SPEC.md:
+  - Step(action, column, params, rows_before, rows_after, timestamp)
+  - History: apply(df, step) -> pd.DataFrame, undo() -> pd.DataFrame,
+    to_log() -> list[dict], to_pandas_script() -> str
+  Kontrak src/cleaner.py yang dipakai oleh History.apply:
+  - impute(df, col, strategy)
+  - drop_duplicates(df, subset=None)
+  - handle_outliers(df, col, lower, upper, action)
+  - standardize_text(df, col, lower=True, strip=True)
+  - convert_type(df, col, target) -> (df_baru, n_gagal)
+
+  CONTOH KELUARAN to_pandas_script()
+  Input langkah:
+  1) Step(action="impute", column="umur", params={"strategy": "median"})
+  2) Step(action="drop_duplicates", column=None, params={"subset": ["id"]})
+  Output skrip harus valid dijalankan ulang pada df awal dan menghasilkan
+  DataFrame yang sama persis.
+
+  BATASAN
+  - Python 3.12, pandas 3.1.1, tanpa library di luar stdlib & pandas.
+  - DILARANG mengimpor streamlit.
+  - Jangan mengubah df input (simpan salinan untuk undo).
+  - Jika aksi di apply() gagal (raise error), state History tidak boleh berubah.
+  - Jika undo() dipanggil saat riwayat kosong, raise IndexError berbahasa Indonesia.
+  - Sertakan type hints dan docstring bahasa Indonesia.
+
+  FORMAT JAWABAN
+  Berikan hanya isi src/history.py dan tests/test_history.py (minimal uji apply,
+  undo, undo saat kosong, aksi gagal tidak merusak state, to_log, dan eksekusi
+  skrip hasil to_pandas_script menghasilkan DataFrame identik).
+  ```
+- **Ringkasan respons:** LLM menulis `src/history.py` (`Step` dataclass + `History` dengan `apply`, `undo`, `to_log`, `to_pandas_script`, dispatch dinamis ke `src.cleaner` serta opsi injeksi `cleaner_funcs`, atomik saat aksi gagal, tanpa impor `streamlit`) dan `tests/test_history.py` (9 unit test mencakup seluruh kontrak, undo kosong, aksi gagal tidak merusak state, eksekusi skrip reproduksi `pd.testing.assert_frame_equal`, serta simulasi 3 aksi cleaner lain). Hasil `python -m pytest -v`: 47 passed dalam 3,42 detik pada percobaan pertama.
+- **Hasil:** Berhasil
+- **Analisis error (jika ada):** tidak ada error saat pengujian awal dengan `fake_*`, tetapi review PR #37 menemukan bahwa penulisan ulang logika `standardize_text` dan `convert_type` di `to_pandas_script()` menghasilkan perbedaan dtype/angka dibanding `src.cleaner` asli (ditindaklanjuti pada Entri 13).
+- **Modifikasi manual:** tidak ada; seluruh kode dan 9 tes langsung lulus.
+- **Tindak lanjut:** commit `PROMPT_LOG.md`, push branch `feat/marsha-history`, buka PR #37 (`Closes #11`), lalu perbaiki temuan review pada Entri 13.
+- **Commit terkait:** `8745f7d` feat: add step history with undo and pandas script export
+
+### Entri 12
+- **Tanggal:** 28 Nov 2026
+- **Anggota:** Berwyn Izzut Taghyir
+- **Alat LLM:** Claude (Claude Code, model Opus 5.5)
+- **Teknik:** Few-shot, Constraint prompting, Context setting
+- **Tujuan prompt:** membuat `convert_type(df, col, target) -> (df_baru, n_gagal)` di `src/cleaner.py` yang memahami format angka Indonesia (titik ribuan, koma desimal) dan membedakan nilai gagal dari nilai kosong
+- **Prompt lengkap:**
+  ```
+  Tulis convert_type(df, col, target) -> tuple[pd.DataFrame, int] untuk
+  src/cleaner.py. target: "int" | "float" | "datetime" | "str".
+  Kembalikan (DataFrame baru, jumlah nilai yang gagal dikonversi).
+
+  Data kami berasal dari Indonesia: titik = pemisah ribuan, koma = desimal.
+  Contoh untuk target="float":
+    "1.234,5"  -> 1234.5
+    "12"       -> 12.0
+    "3,75"     -> 3.75
+    "abc"      -> NaN   (dihitung gagal)
+    "" / None  -> NaN   (TIDAK dihitung gagal, karena memang kosong)
+    12.5 (float asli) -> 12.5
+  Untuk "int": seperti float, lalu gunakan dtype "Int64" (nullable) agar NaN tetap boleh.
+  Untuk "datetime": pd.to_datetime(errors="coerce", dayfirst=True).
+
+  Batasan: hanya pandas/numpy, fungsi murni, pesan error Indonesia,
+  target tidak dikenal -> ValueError. Sertakan tes pytest untuk semua contoh.
+  <tempel cleaner.py>
+  ```
+- **Ringkasan respons:** LLM menulis `TARGET_KONVERSI`, helper `_kosong` (NaN/None/teks berisi spasi saja), `_ke_float` (format Indonesia lebih dulu, lalu angka biasa), dan `convert_type`. Isinya:
+  - `float`/`int`: nilai gagal dihitung hanya bila nilai aslinya tidak kosong; `int` memakai dtype `Int64`.
+  - `datetime`: memakai `dayfirst=True` ditambah `format="mixed"`.
+  - `str`: memakai ulang `_ke_teks` (float bulat tanpa `.0`).
+  - Error: `KeyError` jika kolom tidak ada, `ValueError` jika target tidak dikenal.
+
+  LLM juga menulis 14 tes pytest untuk semua contoh di prompt ditambah titik desimal biasa, pecahan pada `int`, tanggal format campur, `str`, dua kasus error, dan input tidak berubah untuk keempat target. Hasil `python -m pytest`: 74 passed tanpa warning; 50.000 baris diproses ±0,08 detik.
+- **Hasil:** Berhasil
+- **Analisis error (jika ada):**
+  1. Placeholder `<tempel cleaner.py>` terkirim tanpa diisi; LLM mengambil gaya dan helper (`_ke_teks`, `re`) dari `src/cleaner.py` di repo.
+  2. Sebelum menulis kode, LLM menguji instruksi datetime di pandas 3.1. `pd.to_datetime(..., errors="coerce", dayfirst=True)` menebak format dari nilai pertama, sehingga `["27/11/2026", "2026-11-28", "28-11-2026"]` hanya terbaca yang pertama dan sisanya NaT (dihitung gagal). Dataset kotor kelompok memang berisi tanggal format campur, maka LLM menambahkan `format="mixed"` dan memberi tahu bahwa ini menyimpang dari prompt.
+  3. Keputusan yang tidak diatur prompt dan dipilih LLM: `"12.5"` dibaca 12.5 tetapi `"1.234"` dibaca 1234 (titik dianggap ribuan hanya jika diikuti tepat 3 digit, sama dengan loader); `"3,75"` pada target `int` menjadi NaN dan dihitung gagal (tidak dibulatkan); teks berisi spasi saja pada target `str` menjadi NaN.
+- **Modifikasi manual:** tidak ada; kode dan tes ditempel apa adanya, `format="mixed"` dipertahankan
+- **Tindak lanjut:** PR `feat/berwyn-convert-type` → `main` dengan `Closes #9`; sampaikan ke Marshaniswah bahwa skrip ekspor `history.py` (PR #37) sebaiknya memanggil `convert_type` ini, bukan menulis ulang logikanya
+- **Commit terkait:** b6be756 (HEAD -> feat/berwyn-convert-type) feat: add convert_type with Indonesian number format
+
+### Entri 13
+- **Tanggal:** 28 Nov 2026, 14.27 WIB
+- **Anggota:** Marshaniswah
+- **Alat LLM:** Gemini 4 Neon
+- **Teknik:** Role prompting, Context setting, Iterative refinement, Few-shot prompting, Constraint prompting, Output formatting
+- **Tujuan prompt:** memperbaiki seluruh temuan review PR #37 pada `src/history.py`, `tests/test_history.py`, dan menyelesaikan konflik `PROMPT_LOG.md` dengan `origin/main` setelah seluruh 5 fungsi `src/cleaner.py` tersedia
+- **Prompt lengkap:**
+  ```
+  Kamu adalah senior Python developer yang ahli pandas dan clean architecture.
+
+  KONTEKS
+  Branch feat/marsha-history (PR #37) mengimplementasikan src/history.py dan tests/test_history.py.
+  Saat ini di origin/main seluruh 5 fungsi src/cleaner.py sudah lengkap (impute, drop_duplicates,
+  handle_outliers, standardize_text, dan convert_type terbaru dari PR #39), serta PROMPT_LOG.md
+  di main sudah berisi Entri 7–9 dan Entri 12.
+
+  TEMUAN REVIEW PR #37 (ITERATIVE REFINEMENT)
+  1. Skrip hasil History.to_pandas_script() untuk standardize_text tidak identik dengan
+     src.cleaner.standardize_text:
+     - Input [123.0, NaN, 7.0]: cleaner -> ['123', nan, '7'], skrip lama -> ['123.0', nan, '7.0']
+     - Input '  Jakarta   Selatan  ' dengan strip=False: berbeda hasil spasi & dtype (object vs str)
+     Akibatnya pd.testing.assert_frame_equal(clean_data(df), hasil) gagal.
+  2. Cabang skrip convert_type sebelumnya menulis logika sendiri yang berisiko beda dengan
+     src.cleaner.convert_type asli yang kini sudah tersedia di main.
+  3. Jika parameter lower/upper pada handle_outliers bertipe numpy scalar (mis. np.float64(0.5)),
+     repr() di skrip menghasilkan NameError: name 'np' is not defined.
+  4. Ada konflik PROMPT_LOG.md dengan main.
+
+  CONTOH KELUARAN SKRIP YANG DIHARAPKAN (FEW-SHOT)
+  Jika riwayat berisi:
+  1) Step("standardize_text", "kota", {"lower": True, "strip": False})
+  2) Step("convert_type", "harga", {"target": "float"})
+  3) Step("handle_outliers", "harga", {"lower": np.float64(0.5), "upper": np.float64(100.0), "action": "cap"})
+  Maka to_pandas_script() mengimpor fungsi yang dipakai dari src.cleaner dan memanggilnya langsung:
+  - df = standardize_text(df, 'kota', lower=True, strip=False)
+  - df, _ = convert_type(df, 'harga', target='float')
+  - df = handle_outliers(df, 'harga', lower=0.5, upper=100.0, action='cap')
+  Sehingga saat dieksekusi ulang pada df awal, hasilnya 100% identik (pd.testing.assert_frame_equal).
+
+  BATASAN
+  - Merge origin/main ke feat/marsha-history dulu.
+  - Di PROMPT_LOG.md: pertahankan Entri 7–9 dan 12 dari main apa adanya, ubah entri history awal
+    menjadi Entri 10 (| 10 |, [lihat #10](#entri-10), ### Entri 10).
+  - Normalisasi nilai scalar numpy (np.floating/np.integer/np.bool_) di params menjadi tipe Python
+    bawaan (float/int/bool) agar aman di skrip.
+  - Ganti semua fake_* di tests/test_history.py dengan fungsi asli dari src/cleaner.py untuk kelima
+    aksi, dan tambahkan tes regresi untuk: standardize_text ([123.0, NaN, 7.0] dan strip=False),
+    convert_type (int, float, datetime, str), serta handle_outliers dengan lower/upper np.float64.
+  - Python 3.12, pandas 3.1.1; tanpa library baru; src/history.py tetap tanpa impor streamlit.
+  - Jalankan python -m pytest -v dan pastikan seluruh tes lulus.
+
+  FORMAT JAWABAN
+  1) Ringkasan perubahan minimal per file (src/history.py, tests/test_history.py, PROMPT_LOG.md).
+  2) Hasil pengujian pytest lengkap.
+  ```
+- **Ringkasan respons:** LLM me-merge `origin/main` ke `feat/marsha-history` dan menyelesaikan konflik `PROMPT_LOG.md` (mempertahankan Entri 7–9 & 12 dari `main` serta menomori entri history awal sebagai Entri 10); merefaktor `_kode_langkah_pandas` dan `History.to_pandas_script()` di `src/history.py` agar mengimpor dan memanggil langsung fungsi asli `src.cleaner` serta menambahkan `_normalisasi_nilai()` untuk scalar numpy; mengganti seluruh `fake_*` di `tests/test_history.py` dengan fungsi `src/cleaner.py` asli dan menambah tes regresi untuk `standardize_text` (`[123.0, NaN, 7.0]` & `strip=False`), `convert_type` (`int`/`float`/`datetime`/`str`), `handle_outliers` dengan `np.float64`, serta pipeline 5 aksi end-to-end. Hasil `python -m pytest -v`: 89 passed dalam 5,51 detik.
+- **Hasil:** Berhasil
+- **Analisis error (jika ada):** tidak ada error pada iterasi perbaikan ini. Mengganti duplikasi logika pandas di skrip ekspor dengan pemanggilan langsung fungsi `src.cleaner` menghilangkan seluruh perbedaan dtype/edge case sekaligus memendekkan kode generator secara signifikan.
+- **Modifikasi manual:** tidak ada perubahan tambahan setelah seluruh 89 tes lulus.
+- **Tindak lanjut:** push branch `feat/marsha-history` agar PR #37 siap direview ulang dan di-merge.
+- **Commit terkait:** `6b7d1fe` fix: call src.cleaner functions in exported script and normalize numpy params (merge `origin/main`: `f2d3122`)
