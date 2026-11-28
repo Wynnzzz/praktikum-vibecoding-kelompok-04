@@ -467,4 +467,4 @@
   3. Keputusan yang tidak diatur prompt dan dipilih LLM: `"12.5"` dibaca 12.5 tetapi `"1.234"` dibaca 1234 (titik dianggap ribuan hanya jika diikuti tepat 3 digit, sama dengan loader); `"3,75"` pada target `int` menjadi NaN dan dihitung gagal (tidak dibulatkan); teks berisi spasi saja pada target `str` menjadi NaN.
 - **Modifikasi manual:** tidak ada; kode dan tes ditempel apa adanya, `format="mixed"` dipertahankan
 - **Tindak lanjut:** PR `feat/berwyn-convert-type` → `main` dengan `Closes #9`; sampaikan ke Marshaniswah bahwa skrip ekspor `history.py` (PR #37) sebaiknya memanggil `convert_type` ini, bukan menulis ulang logikanya
-- **Commit terkait:** (isi setelah commit)
+- **Commit terkait:** b6be756 (HEAD -> feat/berwyn-convert-type) feat: add convert_type with Indonesian number format
