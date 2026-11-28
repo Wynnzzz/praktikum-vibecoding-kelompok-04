@@ -12,6 +12,7 @@
 | 7 | 26 Nov 2026 | Berwyn | Claude | Membuat `handle_outliers` dengan rencana edge case dulu | [lihat #7](#entri-7) | Rencana 3 poin, lalu fungsi + 12 tes; bug NA pada kolom `Int64` ditemukan dan diperbaiki saat pengujian | Berhasil | Lanjut `standardize_text` (#8) |
 | 8 | 27 Nov 2026 | Berwyn | Claude (chat baru) | Baseline: prompt singkat `standardize_text` tanpa teknik | [lihat #8](#entri-8) | Fungsi lulus 5 contoh data `kota` di Colab, tanpa tes dan tanpa aturan tepi | Berhasil | Perbaiki dengan few-shot + constraint (Entri 9) |
 | 9 | 27 Nov 2026 | Berwyn | Claude | Perbaikan Entri 8: `standardize_text` dengan contoh wajib + tes | [lihat #9](#entri-9) | Fungsi + 10 tes pytest; perilaku `strip=False`, NaN, dan angka terkunci oleh tes | Berhasil | PR `Closes #8`; lanjut `convert_type` (#9) |
+| 12 | 28 Nov 2026 | Berwyn | Claude | Membuat `convert_type` untuk format angka Indonesia | [lihat #12](#entri-12) | Fungsi + 14 tes pytest; `format="mixed"` ditambahkan karena tanggal format campur gagal terbaca | Berhasil | PR `Closes #9`; modul cleaner F4 lengkap |
 
 ## Detail
 
@@ -424,3 +425,46 @@
 - **Modifikasi manual:** tidak ada; kode dan tes ditempel apa adanya (hanya beda baris kosong)
 - **Tindak lanjut:** commit di `feat/berwyn-standardize-text`, PR ke `main` dengan `Closes #8`; lanjut `convert_type` (#9)
 - **Commit terkait:** `f4c5318` feat: add standardize_text to cleaner
+
+### Entri 12
+- **Tanggal:** 28 Nov 2026
+- **Anggota:** Berwyn Izzut Taghyir
+- **Alat LLM:** Claude (Claude Code, model Opus 5.5)
+- **Teknik:** Few-shot, Constraint prompting, Context setting
+- **Tujuan prompt:** membuat `convert_type(df, col, target) -> (df_baru, n_gagal)` di `src/cleaner.py` yang memahami format angka Indonesia (titik ribuan, koma desimal) dan membedakan nilai gagal dari nilai kosong
+- **Prompt lengkap:**
+  ```
+  Tulis convert_type(df, col, target) -> tuple[pd.DataFrame, int] untuk
+  src/cleaner.py. target: "int" | "float" | "datetime" | "str".
+  Kembalikan (DataFrame baru, jumlah nilai yang gagal dikonversi).
+
+  Data kami berasal dari Indonesia: titik = pemisah ribuan, koma = desimal.
+  Contoh untuk target="float":
+    "1.234,5"  -> 1234.5
+    "12"       -> 12.0
+    "3,75"     -> 3.75
+    "abc"      -> NaN   (dihitung gagal)
+    "" / None  -> NaN   (TIDAK dihitung gagal, karena memang kosong)
+    12.5 (float asli) -> 12.5
+  Untuk "int": seperti float, lalu gunakan dtype "Int64" (nullable) agar NaN tetap boleh.
+  Untuk "datetime": pd.to_datetime(errors="coerce", dayfirst=True).
+
+  Batasan: hanya pandas/numpy, fungsi murni, pesan error Indonesia,
+  target tidak dikenal -> ValueError. Sertakan tes pytest untuk semua contoh.
+  <tempel cleaner.py>
+  ```
+- **Ringkasan respons:** LLM menulis `TARGET_KONVERSI`, helper `_kosong` (NaN/None/teks berisi spasi saja), `_ke_float` (format Indonesia lebih dulu, lalu angka biasa), dan `convert_type`. Isinya:
+  - `float`/`int`: nilai gagal dihitung hanya bila nilai aslinya tidak kosong; `int` memakai dtype `Int64`.
+  - `datetime`: memakai `dayfirst=True` ditambah `format="mixed"`.
+  - `str`: memakai ulang `_ke_teks` (float bulat tanpa `.0`).
+  - Error: `KeyError` jika kolom tidak ada, `ValueError` jika target tidak dikenal.
+
+  LLM juga menulis 14 tes pytest untuk semua contoh di prompt ditambah titik desimal biasa, pecahan pada `int`, tanggal format campur, `str`, dua kasus error, dan input tidak berubah untuk keempat target. Hasil `python -m pytest`: 74 passed tanpa warning; 50.000 baris diproses ±0,08 detik.
+- **Hasil:** Berhasil
+- **Analisis error (jika ada):**
+  1. Placeholder `<tempel cleaner.py>` terkirim tanpa diisi; LLM mengambil gaya dan helper (`_ke_teks`, `re`) dari `src/cleaner.py` di repo.
+  2. Sebelum menulis kode, LLM menguji instruksi datetime di pandas 3.1. `pd.to_datetime(..., errors="coerce", dayfirst=True)` menebak format dari nilai pertama, sehingga `["27/11/2026", "2026-11-28", "28-11-2026"]` hanya terbaca yang pertama dan sisanya NaT (dihitung gagal). Dataset kotor kelompok memang berisi tanggal format campur, maka LLM menambahkan `format="mixed"` dan memberi tahu bahwa ini menyimpang dari prompt.
+  3. Keputusan yang tidak diatur prompt dan dipilih LLM: `"12.5"` dibaca 12.5 tetapi `"1.234"` dibaca 1234 (titik dianggap ribuan hanya jika diikuti tepat 3 digit, sama dengan loader); `"3,75"` pada target `int` menjadi NaN dan dihitung gagal (tidak dibulatkan); teks berisi spasi saja pada target `str` menjadi NaN.
+- **Modifikasi manual:** tidak ada; kode dan tes ditempel apa adanya, `format="mixed"` dipertahankan
+- **Tindak lanjut:** PR `feat/berwyn-convert-type` → `main` dengan `Closes #9`; sampaikan ke Marshaniswah bahwa skrip ekspor `history.py` (PR #37) sebaiknya memanggil `convert_type` ini, bukan menulis ulang logikanya
+- **Commit terkait:** (isi setelah commit)
