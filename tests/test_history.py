@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import sys
 
+import numpy as np
 import pandas as pd
 import pytest
 
@@ -18,6 +19,14 @@ def _df_contoh() -> pd.DataFrame:
             "kota": ["Bandung", "Jakarta", "Jakarta", "Surabaya", "Bandung"],
         }
     )
+
+
+def _jalankan_skrip(skrip: str, df_awal: pd.DataFrame) -> pd.DataFrame:
+    namespace: dict[str, object] = {}
+    exec(skrip, namespace)  # noqa: S102 - verifikasi skrip hasil generator di unit test
+    clean_data = namespace["clean_data"]
+    assert callable(clean_data)
+    return clean_data(df_awal.copy())
 
 
 def test_apply_impute_dan_drop_duplicates_tidak_ubah_input() -> None:
@@ -139,12 +148,8 @@ def test_to_pandas_script_menghasilkan_dataframe_identik() -> None:
     )
 
     skrip = history.to_pandas_script()
-    namespace: dict[str, object] = {}
-    exec(skrip, namespace)  # noqa: S102 - eksekusi skrip hasil generator di unit test
-    clean_data = namespace["clean_data"]
-    assert callable(clean_data)
-
-    df_reproduksi = clean_data(df_awal.copy())
+    assert "from src.cleaner import impute, drop_duplicates" in skrip
+    df_reproduksi = _jalankan_skrip(skrip, df_awal)
     pd.testing.assert_frame_equal(df_reproduksi, df_hasil)
 
 
@@ -153,9 +158,9 @@ def test_to_pandas_script_kosong_dan_setelah_undo() -> None:
     history = History()
 
     # Riwayat kosong tetap menghasilkan skrip valid yang mengembalikan salinan data awal
-    ns_kosong: dict[str, object] = {}
-    exec(history.to_pandas_script(), ns_kosong)  # noqa: S102
-    pd.testing.assert_frame_equal(ns_kosong["clean_data"](df_awal), df_awal)
+    pd.testing.assert_frame_equal(
+        _jalankan_skrip(history.to_pandas_script(), df_awal), df_awal
+    )
 
     df_1 = history.apply(
         df_awal, Step(action="impute", column="umur", params={"strategy": "median"})
@@ -165,101 +170,151 @@ def test_to_pandas_script_kosong_dan_setelah_undo() -> None:
     )
     history.undo()
 
-    ns_undo: dict[str, object] = {}
-    exec(history.to_pandas_script(), ns_undo)  # noqa: S102
-    pd.testing.assert_frame_equal(ns_undo["clean_data"](df_awal), df_1)
+    pd.testing.assert_frame_equal(
+        _jalankan_skrip(history.to_pandas_script(), df_awal), df_1
+    )
 
 
-def test_apply_dan_ekspor_untuk_outlier_teks_dan_convert_type() -> None:
-    """Memastikan integrasi kontrak 3 aksi cleaner lain + reproduksi skripnya."""
-
-    def fake_handle_outliers(
-        df: pd.DataFrame, col: str, lower: float, upper: float, action: str
-    ) -> pd.DataFrame:
-        hasil = df.copy()
-        if action == "cap":
-            hasil[col] = hasil[col].clip(lower=lower, upper=upper)
-            return hasil
-        return hasil[hasil[col].isna() | hasil[col].between(lower, upper)].reset_index(
-            drop=True
-        )
-
-    def fake_standardize_text(
-        df: pd.DataFrame, col: str, lower: bool = True, strip: bool = True
-    ) -> pd.DataFrame:
-        hasil = df.copy()
-        if lower:
-            hasil[col] = hasil[col].where(
-                hasil[col].isna(), hasil[col].astype(str).str.lower()
-            )
-        if strip:
-            hasil[col] = hasil[col].where(
-                hasil[col].isna(),
-                hasil[col].astype(str).str.strip().str.replace(r"\s+", " ", regex=True),
-            )
-        return hasil
-
-    def fake_convert_type(
-        df: pd.DataFrame, col: str, target: str
-    ) -> tuple[pd.DataFrame, int]:
-        hasil = df.copy()
-        teks = (
-            hasil[col]
-            .astype(str)
-            .str.strip()
-            .str.replace(r"(?<=\d)\.(?=\d{3}(?:\D|$))", "", regex=True)
-            .str.replace(",", ".", regex=False)
-        )
-        num = pd.to_numeric(teks.where(hasil[col].notna()), errors="coerce")
-        n_gagal = int((hasil[col].notna() & num.isna()).sum())
-        hasil[col] = num
-        return hasil, n_gagal
-
+def test_standardize_text_asli_identik_untuk_float_dan_strip_false() -> None:
     df_awal = pd.DataFrame(
         {
-            "nilai": [10.0, 500.0, 20.0],
-            "kota": ["  JAKARTA  Selatan ", None, "Bandung"],
-            "harga": ["1.234,5", "abc", "50,0"],
+            "kode": [123.0, float("nan"), 7.0],
+            "kota": ["  Jakarta   Selatan  ", None, "BANDUNG  BARAT"],
         }
     )
-
-    history = History(
-        cleaner_funcs={
-            "handle_outliers": fake_handle_outliers,
-            "standardize_text": fake_standardize_text,
-            "convert_type": fake_convert_type,
-        }
-    )
+    history = History()
 
     df_1 = history.apply(
         df_awal,
         Step(
-            action="handle_outliers",
-            column="nilai",
-            params={"lower": 0.0, "upper": 100.0, "action": "cap"},
+            action="standardize_text",
+            column="kode",
+            params={"lower": True, "strip": True},
         ),
     )
-    df_2 = history.apply(
+    df_hasil = history.apply(
         df_1,
+        Step(
+            action="standardize_text",
+            column="kota",
+            params={"lower": True, "strip": False},
+        ),
+    )
+
+    assert df_hasil["kode"].iloc[0] == "123"
+    assert pd.isna(df_hasil["kode"].iloc[1])
+    assert df_hasil["kode"].iloc[2] == "7"
+    assert df_hasil["kota"].iloc[0] == "  jakarta selatan  "
+
+    df_reproduksi = _jalankan_skrip(history.to_pandas_script(), df_awal)
+    pd.testing.assert_frame_equal(df_reproduksi, df_hasil)
+
+
+@pytest.mark.parametrize(
+    ("kolom", "data", "target", "ekspektasi_gagal"),
+    [
+        ("qty", ["1.234", "3,75", None, "abc"], "int", 2),
+        ("harga", ["1.234,5", "abc", "", "50,0"], "float", 1),
+        ("tgl", ["27/11/2026", "2026-11-28", "bukan_tgl", None], "datetime", 1),
+        ("kode", [123.0, None, "abc", 7.0], "str", 0),
+    ],
+)
+def test_convert_type_asli_semua_target_dan_skrip_identik(
+    kolom: str,
+    data: list[object],
+    target: str,
+    ekspektasi_gagal: int,
+) -> None:
+    df_awal = pd.DataFrame({kolom: data})
+    history = History()
+
+    df_hasil = history.apply(
+        df_awal,
+        Step(action="convert_type", column=kolom, params={"target": target}),
+    )
+
+    assert history.last_failed_count == ekspektasi_gagal
+    skrip = history.to_pandas_script()
+    assert f"df, _ = convert_type(df, {kolom!r}, target={target!r})" in skrip
+
+    df_reproduksi = _jalankan_skrip(skrip, df_awal)
+    pd.testing.assert_frame_equal(df_reproduksi, df_hasil)
+
+
+def test_handle_outliers_asli_dengan_numpy_scalar_dan_skrip_identik() -> None:
+    df_awal = pd.DataFrame({"nilai": [10.0, 500.0, -5.0, float("nan"), 20.0]})
+    history = History()
+
+    df_hasil = history.apply(
+        df_awal,
+        Step(
+            action="handle_outliers",
+            column="nilai",
+            params={
+                "lower": np.float64(0.5),
+                "upper": np.float64(100.0),
+                "action": "cap",
+            },
+        ),
+    )
+
+    # Parameter tersimpan sudah dinormalisasi menjadi float Python bawaan
+    tersimpan = history.steps[0].params
+    assert type(tersimpan["lower"]) is float
+    assert type(tersimpan["upper"]) is float
+
+    skrip = history.to_pandas_script()
+    assert "np." not in skrip
+    assert "lower=0.5, upper=100.0, action='cap'" in skrip
+
+    df_reproduksi = _jalankan_skrip(skrip, df_awal)
+    pd.testing.assert_frame_equal(df_reproduksi, df_hasil)
+
+
+def test_pipeline_lima_aksi_cleaner_asli_end_to_end() -> None:
+    df_awal = pd.DataFrame(
+        {
+            "id": [1, 2, 2, 3, 4],
+            "umur": [20.0, None, None, 30.0, 40.0],
+            "kota": ["  JAKARTA  Selatan ", "bandung", "bandung", None, "Surabaya"],
+            "harga": ["1.234,5", "50,0", "50,0", "abc", "9.999,0"],
+        }
+    )
+    history = History()
+
+    df = history.apply(
+        df_awal, Step(action="impute", column="umur", params={"strategy": "median"})
+    )
+    df = history.apply(
+        df, Step(action="drop_duplicates", column=None, params={"subset": ["id"]})
+    )
+    df = history.apply(
+        df,
         Step(
             action="standardize_text",
             column="kota",
             params={"lower": True, "strip": True},
         ),
     )
-    df_3 = history.apply(
-        df_2,
-        Step(action="convert_type", column="harga", params={"target": "float"}),
+    df = history.apply(
+        df, Step(action="convert_type", column="harga", params={"target": "float"})
+    )
+    df_akhir = history.apply(
+        df,
+        Step(
+            action="handle_outliers",
+            column="harga",
+            params={
+                "lower": np.float64(0.0),
+                "upper": np.float64(5000.0),
+                "action": "cap",
+            },
+        ),
     )
 
-    assert history.last_failed_count == 1
-    assert df_3["nilai"].tolist() == [10.0, 100.0, 20.0]
-    assert df_3["kota"].iloc[0] == "jakarta selatan"
-    assert pd.isna(df_3["kota"].iloc[1])
-
-    ns: dict[str, object] = {}
-    exec(history.to_pandas_script(), ns)  # noqa: S102
-    pd.testing.assert_frame_equal(ns["clean_data"](df_awal), df_3)
+    skrip = history.to_pandas_script()
+    df_reproduksi = _jalankan_skrip(skrip, df_awal)
+    pd.testing.assert_frame_equal(df_reproduksi, df_akhir)
 
 
 def test_history_tidak_mengimpor_streamlit() -> None:

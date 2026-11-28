@@ -7,6 +7,7 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any
 
+import numpy as np
 import pandas as pd
 
 from src import cleaner
@@ -51,96 +52,57 @@ class Step:
     )
 
 
+def _normalisasi_nilai(nilai: Any) -> Any:
+    """Mengubah scalar numpy menjadi tipe Python bawaan agar ``repr()`` aman."""
+    if isinstance(nilai, (np.floating, np.integer, np.bool_)):
+        return nilai.item()
+    if isinstance(nilai, list):
+        return [_normalisasi_nilai(item) for item in nilai]
+    if isinstance(nilai, tuple):
+        return tuple(_normalisasi_nilai(item) for item in nilai)
+    if isinstance(nilai, dict):
+        return {k: _normalisasi_nilai(v) for k, v in nilai.items()}
+    return nilai
+
+
 def _kode_langkah_pandas(step: Step) -> list[str]:
-    """Menghasilkan potongan baris kode pandas yang mereproduksi satu ``Step``."""
+    """Menghasilkan panggilan fungsi ``src.cleaner`` yang mereproduksi satu ``Step``."""
     aksi = step.action
     col = step.column
-    params = step.params
+    params = _normalisasi_nilai(step.params)
 
     if aksi == "impute":
-        strategi = params.get("strategy")
-        if strategi == "drop":
-            return [
-                f"df = df.dropna(subset=[{col!r}]).reset_index(drop=True)"
-            ]
-        if strategi == "mean":
-            return [f"df[{col!r}] = df[{col!r}].fillna(df[{col!r}].mean())"]
-        if strategi == "median":
-            return [f"df[{col!r}] = df[{col!r}].fillna(df[{col!r}].median())"]
-        if strategi == "mode":
-            return [
-                f"_modus = df[{col!r}].mode(dropna=True)",
-                "if not _modus.empty:",
-                f"    df[{col!r}] = df[{col!r}].fillna(_modus.iloc[0])",
-            ]
-        raise ValueError(f"Strategi imputasi '{strategi}' tidak dikenal.")
+        strategi = params["strategy"]
+        return [f"df = impute(df, {col!r}, strategy={strategi!r})"]
 
     if aksi == "drop_duplicates":
         subset = params.get("subset", col)
         if isinstance(subset, str):
             subset = [subset]
         if subset is None:
-            return ['df = df.drop_duplicates(keep="first").reset_index(drop=True)']
-        return [
-            f'df = df.drop_duplicates(subset={subset!r}, keep="first").reset_index(drop=True)'
-        ]
+            return ["df = drop_duplicates(df)"]
+        return [f"df = drop_duplicates(df, subset={subset!r})"]
 
     if aksi == "handle_outliers":
         lower = params["lower"]
         upper = params["upper"]
         tindakan = params["action"]
-        if tindakan == "cap":
-            return [
-                f"df[{col!r}] = df[{col!r}].clip(lower={lower!r}, upper={upper!r})"
-            ]
-        if tindakan == "remove":
-            return [
-                f"df = df[df[{col!r}].isna() | df[{col!r}].between({lower!r}, {upper!r})]"
-                ".reset_index(drop=True)"
-            ]
-        raise ValueError(f"Aksi outlier '{tindakan}' tidak dikenal.")
+        return [
+            f"df = handle_outliers(df, {col!r}, lower={lower!r}, "
+            f"upper={upper!r}, action={tindakan!r})"
+        ]
 
     if aksi == "standardize_text":
         pakai_lower = params.get("lower", True)
         pakai_strip = params.get("strip", True)
-        baris: list[str] = []
-        if pakai_lower:
-            baris.append(
-                f"df[{col!r}] = df[{col!r}].where("
-                f"df[{col!r}].isna(), df[{col!r}].astype(str).str.lower())"
-            )
-        if pakai_strip:
-            baris.append(
-                f"df[{col!r}] = df[{col!r}].where("
-                f"df[{col!r}].isna(), "
-                f'df[{col!r}].astype(str).str.strip().str.replace(r"\\s+", " ", regex=True))'
-            )
-        return baris or ["# Tidak ada perubahan teks (lower=False, strip=False)"]
+        return [
+            f"df = standardize_text(df, {col!r}, lower={pakai_lower!r}, "
+            f"strip={pakai_strip!r})"
+        ]
 
     if aksi == "convert_type":
         target = params["target"]
-        if target == "str":
-            return [
-                f"df[{col!r}] = df[{col!r}].where("
-                f"df[{col!r}].isna(), df[{col!r}].astype(str))"
-            ]
-        if target == "datetime":
-            return [
-                f'df[{col!r}] = pd.to_datetime(df[{col!r}], errors="coerce")'
-            ]
-        if target in ("float", "int"):
-            baris = [
-                f"_teks = df[{col!r}].astype(str).str.strip()",
-                '_teks = _teks.str.replace(r"(?<=\\d)\\.(?=\\d{3}(?:\\D|$))", "", regex=True)',
-                '_teks = _teks.str.replace(",", ".", regex=False)',
-                f'_num = pd.to_numeric(_teks.where(df[{col!r}].notna()), errors="coerce")',
-            ]
-            if target == "int":
-                baris.append(f'df[{col!r}] = _num.astype("Int64")')
-            else:
-                baris.append(f"df[{col!r}] = _num")
-            return baris
-        raise ValueError(f"Tipe target '{target}' tidak dikenal.")
+        return [f"df, _ = convert_type(df, {col!r}, target={target!r})"]
 
     raise ValueError(f"Aksi '{aksi}' tidak dikenal.")
 
@@ -194,25 +156,25 @@ class History:
         return fn
 
     def _eksekusi_langkah(
-        self, df: pd.DataFrame, step: Step
+        self, df: pd.DataFrame, step: Step, params: dict[str, Any]
     ) -> tuple[pd.DataFrame, int | None]:
         """Menjalankan fungsi cleaner sesuai kontrak tanpa mengubah ``df``."""
         fn = self._ambil_fungsi(step.action)
         salinan_df = df.copy()
-        params = dict(step.params)
+        argumen = dict(params)
 
         if step.action in AKSI_WAJIB_KOLOM:
             if not isinstance(step.column, str) or not step.column:
                 raise ValueError(
                     f"Aksi '{step.action}' memerlukan satu nama kolom target."
                 )
-            hasil = fn(salinan_df, step.column, **params)
+            hasil = fn(salinan_df, step.column, **argumen)
         else:
             # drop_duplicates mendukung subset lewat params["subset"] atau step.column
-            subset = params.pop("subset", step.column)
+            subset = argumen.pop("subset", step.column)
             if isinstance(subset, str):
                 subset = [subset]
-            hasil = fn(salinan_df, subset=subset, **params)
+            hasil = fn(salinan_df, subset=subset, **argumen)
 
         if step.action == "convert_type":
             if not (isinstance(hasil, tuple) and len(hasil) == 2):
@@ -231,9 +193,9 @@ class History:
     def apply(self, df: pd.DataFrame, step: Step) -> pd.DataFrame:
         """Menerapkan satu langkah pembersihan dan mencatatnya ke riwayat.
 
-        Input ``df`` tidak pernah diubah. Jika eksekusi gagal dan melempar
-        exception, state ``History`` tetap utuh (tidak ada langkah atau
-        snapshot yang ditambahkan).
+        Input ``df`` tidak pernah diubah. Nilai scalar numpy pada ``step.params``
+        dinormalisasi ke tipe Python bawaan. Jika eksekusi gagal dan melempar
+        exception, state ``History`` tetap utuh.
 
         Args:
             df: DataFrame sumber saat ini. Tidak diubah.
@@ -253,13 +215,14 @@ class History:
         if not isinstance(step, Step):
             raise ValueError("Input 'step' harus berupa objek Step.")
 
+        params_normal = _normalisasi_nilai(dict(step.params))
         snapshot_sebelum = df.copy()
-        df_baru, n_gagal = self._eksekusi_langkah(snapshot_sebelum, step)
+        df_baru, n_gagal = self._eksekusi_langkah(snapshot_sebelum, step, params_normal)
 
         langkah_tercatat = Step(
             action=step.action,
             column=list(step.column) if isinstance(step.column, list) else step.column,
-            params=dict(step.params),
+            params=params_normal,
             rows_before=len(snapshot_sebelum),
             rows_after=len(df_baru),
             timestamp=step.timestamp,
@@ -316,7 +279,7 @@ class History:
         input_path: str = "data.csv",
         output_path: str = "data_bersih.csv",
     ) -> str:
-        """Menghasilkan skrip Python/pandas mandiri untuk mereproduksi seluruh langkah.
+        """Menghasilkan skrip Python yang memanggil ``src.cleaner`` secara identik.
 
         Args:
             input_path: Nama file input bawaan pada blok ``__main__``.
@@ -324,18 +287,29 @@ class History:
 
         Returns:
             String berisi skrip Python valid dengan fungsi ``clean_data(df)``
-            yang mereproduksi semua langkah aktif secara berurutan.
+            yang mereproduksi seluruh langkah aktif secara identik.
         """
+        aksi_dipakai = list(dict.fromkeys(step.action for step in self._steps))
+
         baris_fungsi: list[str] = [
             '"""Skrip pembersihan data otomatis — Asisten Pembersihan Data (Kelompok 04)."""',
             "",
             "import pandas as pd",
-            "",
-            "",
-            "def clean_data(df: pd.DataFrame) -> pd.DataFrame:",
-            '    """Menerapkan seluruh langkah pembersihan pada salinan DataFrame."""',
-            "    df = df.copy()",
         ]
+        if aksi_dipakai:
+            baris_fungsi.append(
+                f"from src.cleaner import {', '.join(aksi_dipakai)}"
+            )
+
+        baris_fungsi.extend(
+            [
+                "",
+                "",
+                "def clean_data(df: pd.DataFrame) -> pd.DataFrame:",
+                '    """Menerapkan seluruh langkah pembersihan pada salinan DataFrame."""',
+                "    df = df.copy()",
+            ]
+        )
 
         if not self._steps:
             baris_fungsi.append("    # Belum ada langkah pembersihan yang diterapkan.")
