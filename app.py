@@ -376,7 +376,7 @@ def main() -> None:
                 "Ambang (threshold)",
                 value=default_thr,
                 min_value=0.1,
-                key="out_det_threshold",
+                key=f"out_det_threshold_{metode_out}",
             )
             mask, lower, upper = _stub_detect_outliers(
                 df_current, kolom_out, method=metode_out, threshold=float(ambang_out)
@@ -441,7 +441,7 @@ def main() -> None:
                 "Ambang (threshold)",
                 value=default_thr_aksi,
                 min_value=0.1,
-                key="aksi_out_threshold",
+                key=f"aksi_out_threshold_{metode_aksi}",
             )
             params["action"] = c_ao3.selectbox(
                 "Aksi outlier", options=["cap", "remove"], key="aksi_out_action"
