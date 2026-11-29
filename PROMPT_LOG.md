@@ -33,6 +33,7 @@
 | 27 | 29 Nov 2026 | Berwyn | Claude | Self-review `src/cleaner.py`: mutasi input, NaN/tipe campuran, kontrak SPEC, kasus belum dites | [lihat #27](#entri-27) | Tabel 13 temuan (1 tinggi, 4 sedang, 8 rendah), semua dibuktikan dengan menjalankan kode; tidak ada fungsi yang mengubah input | Berhasil | Perbaiki temuan tinggi–sedang (Entri 28) |
 | 28 | 29 Nov 2026 | Berwyn | Claude | Memperbaiki temuan self-review berisiko tinggi–sedang di `cleaner.py` | [lihat #28](#entri-28) | 4 perbaikan (`impute` Int64/boolean, `convert_type` int besar & datetime numerik) + 12 tes; 171 passed | Berhasil | PR `fix/berwyn-cleaner-self-review` |
 | 29 | 29 Nov 2026 | Berwyn | Claude | Skrip pembuat 4 file uji untuk uji silang `loader.py` (#19) | [lihat #29](#entri-29) | `scripts/buat_file_uji.py` + hasil muat 4 file: 3 lulus, 1 lulus dengan catatan (multi-sheet) | Berhasil | Hasil dicatat di komentar #19; saran info multi-sheet untuk #17 |
+| 30 | 29 Nov 2026 | Marshaniswah | Gemini 4 Neon | Integrasi Tahap 2 / Final Issue #17: hubungkan `profiler` & `compare` asli ke `app.py` (hapus seluruh stub) | [lihat #30](#entri-30) | Seluruh stub dihapus; `profile_columns`, `count_duplicates`, `count_inf`, `detect_outliers`, `compare_summary`, `compare_reports`, serta info multi-sheet `.xlsx` aktif; `pytest` 171/171, `AppTest`, dan benchmark 50.000 baris (0,54 dtk) lulus | Berhasil | Push `feat/marsha-ui-full`, buka PR `Closes #17` (reviewer: Berwyn) |
 
 ## Detail
 
@@ -1047,3 +1048,82 @@
 - **Modifikasi manual:** tidak ada
 - **Tindak lanjut:** PR `test/berwyn-loader-crosstest` (terkait #19); Naufal memindahkan tabel hasil ke TESTING.md (#18)
 - **Commit terkait:** `f1b3ffe` test: add loader cross-test file generator
+
+### Entri 30
+- **Tanggal:** 29 Nov 2026, 17.30 WIB
+- **Anggota:** Marshaniswah
+- **Alat LLM:** Gemini 4 Neon
+- **Teknik:** Role prompting, Context setting, Few-shot prompting, Constraint prompting, Output formatting
+- **Tujuan prompt:** Integrasi Tahap 2 / Final Issue #17 — menghapus seluruh stub tersisa di `app.py` dan menghubungkan `src/profiler.py` (`profile_columns`, `count_duplicates`, `count_inf`, `detect_outliers`) serta `src/compare.py` (`compare_summary`, `compare_reports`) secara end-to-end
+- **Prompt lengkap:**
+  ```
+  Kamu adalah senior Python & Streamlit developer yang teliti pada integrasi end-to-end, penanganan edge case, dan performa UI hingga 50.000 baris.
+
+  KONTEKS
+  Seluruh 5 modul inti di src/ kini sudah lengkap dan lulus 171 tes pytest di main:
+  - src/loader.py: load_file, LoadError (sudah terintegrasi di app.py)
+  - src/history.py & src/cleaner.py: History, Step + 5 aksi cleaner (sudah terintegrasi di app.py)
+  - src/profiler.py (baru masuk main):
+    * profile_columns(df) -> pd.DataFrame (10 kolom tetap; ±inf diabaikan di statistik; bool/complex non-numerik)
+    * count_duplicates(df) -> int
+    * count_inf(df) -> dict[str, int] ({kolom: jumlah_inf}, {} jika bersih)
+    * detect_outliers(df, col, method="iqr", threshold=1.5) -> tuple[pd.Series, float, float]
+      (mengembalikan (mask, nan, nan) jika tidak ada nilai finite, atau raise ValueError untuk kolom non-numerik/duplikat)
+  - src/compare.py (baru masuk main):
+    * compare_reports(before, after) -> pd.DataFrame (16 kolom perbandingan per kolom + status)
+    * compare_summary(df_before, df_after) -> pd.DataFrame (4 metrik tingkat dataset: baris, kolom, duplikat, total kosong)
+
+  TUGAS (INTEGRASI TAHAP 2 / FINAL ISSUE #17)
+  Pada branch baru feat/marsha-ui-full dari main, selesaikan integrasi penuh app.py dengan menghapus
+  seluruh stub yang tersisa:
+  1. Ganti _stub_profile_columns, _stub_count_duplicates, _stub_detect_outliers, dan _stub_compare_reports
+     dengan impor asli dari src.profiler dan src.compare.
+  2. Di Bagian 1 (metrik atas) & Bagian 2 (Laporan Kualitas + Deteksi Outlier):
+     - Tampilkan jumlah duplikat asli dari count_duplicates(df_current) (dengan caching).
+     - Tampilkan laporan kualitas asli dari profile_columns(df_current) (tetap pakai @st.cache_data).
+     - Panggil count_inf(df_current); jika tidak kosong, tampilkan peringatan st.warning(...) tentang
+       nilai ±inf yang diabaikan di statistik dasar.
+     - Tampilkan hasil deteksi outlier asli dari detect_outliers(df_current, ...) beserta preview baris
+       outlier (dibatasi head(20) bila ada outlier).
+  3. Di Bagian 3 (aksi handle_outliers):
+     - Filter kolom numerik riil (bukan bool/complex, selaras dengan src/profiler.py).
+     - Hitung batas bawah/atas otomatis dari detect_outliers asli (tetap pertahankan key ambang _{metode}
+       dan key batas dinamis agar berubah saat kolom/metode/ambang berubah).
+     - Jika batas yang dikembalikan non-finite (NaN, mis. kolom semua NaN/±inf), tampilkan st.warning
+       dan nonaktifkan tombol "Terapkan Aksi" (jangan kirim NaN ke st.number_input).
+  4. Di Bagian 6 (Perbandingan Kualitas Sebelum vs Sesudah — AC2):
+     - Tampilkan ringkasan tingkat dataset dari compare_summary(df_original, df_current) dan tabel
+       perbandingan per kolom dari compare_reports(laporan_awal, laporan_sekarang).
+  5. Hapus seluruh kode _stub_* dan semua label "(Stub)" di app.py serta perbarui caption/docstring
+     menjadi aplikasi terintegrasi penuh (F1–F6 + AC2).
+
+  CONTOH PERILAKU UI YANG DIHARAPKAN (FEW-SHOT)
+  - Kolom konstan (semua nilai 10) dengan z-score: tampilkan 0 outlier dan batas bawah=10.0, atas=10.0
+    tanpa error pembagian nol.
+  - Kolom numerik berisi np.inf: Bagian 2 menampilkan st.warning jumlah ±inf per kolom, dan statistik
+    mean/median tetap finite.
+  - Kolom numerik semua NaN pada aksi handle_outliers: tampilkan st.warning batas tidak terdefinisi
+    dan tombol "Terapkan Aksi" nonaktif tanpa crash.
+  - Setelah menerapkan impute + drop_duplicates: Bagian 6 menampilkan penurunan duplikat & nilai kosong
+    pada compare_summary serta status "berubah" pada kolom terkait di compare_reports.
+
+  BATASAN
+  - Python 3.12, Streamlit 1.67.0, pandas 3.1.1; tanpa library baru.
+  - Jangan ubah file di src/ atau tests/ yang sudah ada.
+  - df_original di st.session_state tidak pernah berubah; pratinjau tetap head(100) dan semua
+    st.dataframe memakai width="stretch" (tanpa use_container_width).
+  - Verifikasi dengan python -m pytest -q (171 passed), Streamlit AppTest end-to-end mencakup seluruh
+    skenario di atas, dan uji benchmark 50.000 baris pada alur profil + outlier + aksi + compare.
+
+  FORMAT JAWABAN
+  1) Ringkasan perubahan pada app.py (seluruh stub yang dihapus & fitur asli yang aktif).
+  2) Hasil verifikasi pytest, AppTest end-to-end (termasuk edge case ±inf, kolom konstan, semua NaN),
+     dan waktu proses 50.000 baris.
+  ```
+- **Ringkasan respons:** LLM menghapus seluruh stub dan label `"(Stub)"` di `app.py`, mengintegrasikan `profile_columns`, `count_duplicates`, `count_inf`, `detect_outliers` (`src/profiler.py`), serta `compare_summary` dan `compare_reports` (`src/compare.py`), menambahkan helper `_kolom_numerik_riil(df)` (mengecualikan `bool`/`complex`/kolom kembar), caching `@st.cache_data` untuk profiling/duplikat/inf, pratinjau 20 baris outlier, serta guard batas non-finite (`NaN`) pada `handle_outliers`. Hasil `python -m pytest -q`: 171 passed (1,24 detik); `AppTest` end-to-end (termasuk `±inf`, kolom konstan z-score, kolom semua `NaN`, `bool`, perbandingan, undo) seluruhnya lulus; benchmark 50.000 baris selesai dalam 0,54 detik.
+- **Hasil:** Berhasil
+- **Analisis error (jika ada):** tidak ada error pada integrasi maupun seluruh skenario edge case.
+- **Modifikasi manual:** menindaklanjuti saran uji silang Berwyn pada PR #49 / Issue #19, ditambahkan helper `_deteksi_info_multisheet()` di `app.py` agar unggahan `.xlsx` multi-sheet menampilkan `st.info` daftar sheet & sheet pertama yang dibaca (terverifikasi langsung pada `tmp_uji/multi.xlsx` dari `scripts/buat_file_uji.py`).
+- **Tindak lanjut:** commit `PROMPT_LOG.md`, push branch `feat/marsha-ui-full`, dan buka PR ke `main` dengan `Closes #17` (reviewer: Berwyn).
+- **Commit terkait:** `4f891d1` feat: integrate profiler, compare, and multi-sheet notice into streamlit ui
+
