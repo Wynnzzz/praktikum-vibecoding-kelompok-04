@@ -26,6 +26,9 @@
 | 21 | 29 Nov 2026 | Naufal | Gemini 4 Carbon | Audit spesifikasi & tradeoff desain `detect_outliers` (#13) sebelum coding | [lihat #21](#entri-21) | Menemukan 5 penajaman desain (`±inf`, validasi `threshold`, `n_finite==1`, kolom kembar, overflow) + bug silang `Int64` di `cleaner.py` | Berhasil | Lanjut implementasi `detect_outliers` sesuai hasil audit |
 | 22 | 29 Nov 2026 | Naufal | Gemini 4 Neon | Implementasi `detect_outliers` (#13) di `src/profiler.py` + 11 unit test | [lihat #22](#entri-22) | `detect_outliers` (IQR & z-score) + 11 tes baru; 1 tes konstruksi `Int64` diperbaiki (`pd.array`); 32 tes profiler (`138/138` total lulus) | Berhasil | Commit `PROMPT_LOG.md`, push & buka PR `#13` |
 | 23 | 29 Nov 2026 | Berwyn | Claude | Review PR #45 (`detect_outliers`) dan perbaiki `handle_outliers` cap pada kolom `Int64` | [lihat #23](#entri-23) | Review + bukti uji gabungan; bug cap `Int64` diperbaiki (cast `Float64` bila batas pecahan) + 3 tes; 141 passed | Berhasil | PR `fix/berwyn-cleaner-int64-cap` (terkait #19) |
+| 24 | 29 Nov 2026 | Naufal | Gemini 4 Carbon | Audit rencana & skema `compare_reports` / `compare_summary` (#14) sebelum coding | [lihat #24](#entri-24) | Menemukan 4 celah draf desain (`status` netral vs `"membaik"`/`"memburuk"`, kolom kembar, `Int64` nullable, validasi skema) | Berhasil | Implementasikan `src/compare.py` sesuai hasil audit |
+| 25 | 29 Nov 2026 | Naufal | Gemini 4 Neon | Implementasi `src/compare.py` (#14) dan 15 unit test awal di `tests/test_compare.py` | [lihat #25](#entri-25) | `compare_reports` + `compare_summary` + 15 tes (`156/156` total lulus); diperbaiki urutan kolom `outer` merge | Berhasil | Lanjut audit ulang seluruh kasus uji & validasi |
+| 26 | 29 Nov 2026 | Naufal | Gemini 4 Carbon / Neon | Audit ulang, hardening validasi, & 3 tes tambahan `src/compare.py` (#14) | [lihat #26](#entri-26) | Menemukan 3 celah (`n_missing=inf`, skema kembar/kosong, overflow `selisih_mean`) & 2 skenario uji; diperbaiki + 18/18 tes compare (`159/159` lulus) | Berhasil | Commit `PROMPT_LOG.md`, push & buka PR `#14` |
 
 ## Detail
 
@@ -908,3 +911,58 @@
 - **Modifikasi manual:** tidak ada
 - **Tindak lanjut:** PR `fix/berwyn-cleaner-int64-cap` ke `main` (terkait #19, reviewer Naufal); ingatkan Marshaniswah memakai `detect_outliers` asli di integrasi tahap 2 (#17) agar bug batas 0/0 dari PR #41 hilang
 - **Commit terkait:** 5c28f43 (HEAD -> fix/berwyn-cleaner-int64-cap) fix: cast Int64 to Float64 before capping with fractional bounds
+
+### Entri 24
+- **Tanggal:** 29 Nov 2026, 14.25 WIB
+- **Anggota:** Naufal
+- **Alat LLM:** Gemini 4 Carbon
+- **Teknik:** Role prompting, Chain of thought, Context setting
+- **Tujuan prompt:** Menjelaskan dan mengaudit rencana desain Issue #14 (`src/compare.py`: `compare_reports` & `compare_summary`) sebelum menulis kode
+- **Prompt lengkap:**
+  ```
+  mari kita mulai task #14. seperti biasa, jelaskan dulu task #14, kemudian audit current plan. cari potential issuesnya. kalau ternyata sudah aman, beri tahu saya.
+  let's plan
+  ```
+- **Ringkasan respons:** LLM mengaudit draf rencana terhadap perilaku modul `cleaner.py`, `profiler.py`, dan `PyArrow` (`st.dataframe`), menemukan 4 celah desain: (1) label `"membaik"`/`"memburuk"` menyesatkan untuk `convert_type` dan tidak menangkap `standardize_text`/`handle_outliers`, sehingga diganti `status` netral (`"berubah"`, `"tidak berubah"`, `"kolom baru"`, `"kolom dihapus"`) + kolom `mean_*`, (2) `pd.merge` biasa memicu produk Kartesius pada kolom kembar, (3) `outer` join mengubah `int` ke `float` sehingga perlu `"Int64"` nullable + `round(2)`, (4) validasi skema laporan `KOLOM_LAPORAN`.
+- **Hasil:** Berhasil
+- **Analisis error (jika ada):** tidak ada error pada tahap audit; seluruh celah teridentifikasi sebelum implementasi.
+- **Modifikasi manual:** memastikan desain tidak mengubah kontrak `SPEC.md` §6 (`compare_reports` tetap menerima dua laporan `profile_columns`, `compare_summary` menjadi fungsi pendamping).
+- **Tindak lanjut:** implementasikan `src/compare.py` dan `tests/test_compare.py` pada Entri 25.
+- **Commit terkait:** *(perencanaan pra-implementasi; kode di Entri 25)*
+
+### Entri 25
+- **Tanggal:** 29 Nov 2026, 14.31 WIB
+- **Anggota:** Naufal
+- **Alat LLM:** Gemini 4 Neon
+- **Teknik:** Constraint prompting, Context setting, Iterative refinement
+- **Tujuan prompt:** Mengimplementasikan `src/compare.py` (#14: `compare_reports` & `compare_summary`) dan unit test `tests/test_compare.py` berdasarkan hasil audit Entri 24
+- **Prompt lengkap:**
+  ```
+  LGTM. implementasikan
+  (dilanjutkan peninjauan cakupan kasus: "apakah test case sudah mengcover semua kemungkinan? coba perhatikan dan pikirkan lagi.")
+  ```
+- **Ringkasan respons:** LLM mengimplementasikan `compare_reports` dan `compare_summary` di `src/compare.py` serta 15 unit test di `tests/test_compare.py` (termasuk tes tambahan untuk perubahan `std`-only, urutan kolom ditukar, dan indeks laporan non-default). Pada uji pertama ditemukan `pd.merge(how="outer", sort=False)` tetap menyortir kunci secara alfabetis; diperbaiki memakai indeks posisi `_pos_b`/`_pos_a` sehingga 15/15 tes compare dan 156/156 total `pytest` lulus.
+- **Hasil:** Berhasil
+- **Analisis error (jika ada):** `pd.merge(..., how="outer", sort=False)` di pandas 3 tetap mengurutkan hasil *outer join* sehingga urutan kolom `["a", "hapus", "baru"]` berubah menjadi `["a", "baru", "hapus"]`; diatasi dengan pengurutan eksplisit menggunakan posisi `_pos_b` dan `_pos_a`.
+- **Modifikasi manual:** ekspor dan inspeksi manual 11 file CSV *before/after/compare* untuk memverifikasi perilaku `compare_reports` dan `compare_summary`.
+- **Tindak lanjut:** lakukan audit ulang menyeluruh terhadap celah validasi dan skenario uji di Entri 26.
+- **Commit terkait:** `8cc85ff` feat: add before/after report comparison and dataset summary; `5e3085f` test: cover std-only changes, reordered columns, and non-default index in compare
+
+### Entri 26
+- **Tanggal:** 29 Nov 2026, 16.11 WIB
+- **Anggota:** Naufal
+- **Alat LLM:** Gemini 4 Carbon (audit), Gemini 4 Neon (penerapan hardening)
+- **Teknik:** Self-review, Chain of thought, Iterative refinement
+- **Tujuan prompt:** Mengaudit ulang `src/compare.py` dan `tests/test_compare.py` untuk mencari celah validasi/edge case tersisa, menerapkan perbaikannya, dan memverifikasi kesiapan commit
+- **Prompt lengkap:**
+  ```
+  sudah semua?
+  periksa lagi. pikirkan kembali kasus2nya
+  (dilanjutkan: "got it. terapkan" -> "audit lagi. is everything good now?")
+  ```
+- **Ringkasan respons:** Audit menemukan 3 celah kode (`n_missing=np.inf` melempar `OverflowError` alih-alih `ValueError`, kolom skema kembar/`None` belum ditolak, serta overflow `selisih_mean` pada `±1e308`) dan 2 skenario uji yang belum tercakup (efek berantai `impute(..., "drop")` pada `pct_missing` kolom lain serta `compare_summary` pada 0 baris). Perbaikan diterapkan beserta 3 tes tambahan, lalu audit stres akhir mengonfirmasi 18/18 tes compare (159/159 total `pytest`) lulus dan eksekusi 50.000 baris selesai dalam 0,05 detik.
+- **Hasil:** Berhasil
+- **Analisis error (jika ada):** `vals.round().astype("Int64")` melempar `OverflowError` saat laporan rusak memuat `np.inf`; diperketat di `_validasi_laporan` agar hanya menerima bilangan bulat non-negatif yang *finite* dan melempar `ValueError` berbahasa Indonesia.
+- **Modifikasi manual:** peninjauan temuan audit dan konfirmasi akhir sebelum push PR.
+- **Tindak lanjut:** commit `PROMPT_LOG.md`, push `feat/naufal-compare-reports`, buka PR `Closes #14` (reviewer: Berwyn), lalu lanjut Issue #4 (`data/sample/dirty_sales_id.csv`).
+- **Commit terkait:** `1fee391` fix: harden compare report validation and handle mean diff overflow
