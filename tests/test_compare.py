@@ -1,0 +1,244 @@
+"""Unit test untuk modul ``src/compare.py`` (Issue #14: compare_reports & compare_summary)."""
+
+from __future__ import annotations
+
+import ast
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+import pyarrow as pa
+import pytest
+
+from src.cleaner import (
+    convert_type,
+    drop_duplicates,
+    handle_outliers,
+    impute,
+    standardize_text,
+)
+from src.compare import (
+    KOLOM_PERBANDINGAN,
+    KOLOM_RINGKASAN,
+    compare_reports,
+    compare_summary,
+)
+from src.profiler import profile_columns
+
+
+# =============================================================================
+# 1. NORMAL CASES — compare_reports dengan seluruh aksi pembersihan nyata
+# =============================================================================
+
+
+def test_compare_reports_tanpa_perubahan(df_kotor_kecil: pd.DataFrame) -> None:
+    laporan = profile_columns(df_kotor_kecil)
+    hasil = compare_reports(laporan, laporan.copy())
+
+    assert list(hasil.columns) == KOLOM_PERBANDINGAN
+    assert len(hasil) == len(df_kotor_kecil.columns)
+    assert (hasil["selisih_missing"] == 0).all()
+    assert (hasil["selisih_pct_missing"] == 0.0).all()
+    assert (hasil["selisih_unique"] == 0).all()
+    assert (hasil["status"] == "tidak berubah").all()
+
+
+def test_compare_reports_setelah_impute(df_kotor_kecil: pd.DataFrame) -> None:
+    sebelum = profile_columns(df_kotor_kecil)
+    df_bersih = impute(df_kotor_kecil, "umur", "median")
+    sesudah = profile_columns(df_bersih)
+
+    hasil = compare_reports(sebelum, sesudah).set_index("kolom")
+    umur = hasil.loc["umur"]
+    assert int(umur["n_missing_sebelum"]) == 2
+    assert int(umur["n_missing_sesudah"]) == 0
+    assert int(umur["selisih_missing"]) == -2
+    assert float(umur["selisih_pct_missing"]) == pytest.approx(-20.0)
+    assert umur["status"] == "berubah"
+
+    # Kolom lain yang tidak disentuh harus tetap "tidak berubah"
+    assert hasil.loc["kota", "status"] == "tidak berubah"
+    assert hasil.loc["gaji", "status"] == "tidak berubah"
+
+
+def test_compare_reports_setelah_standardize_text_dan_convert_type() -> None:
+    df = pd.DataFrame(
+        {
+            "kota": [" JAKARTA ", "jakarta", "Bandung", "  bandung  "],
+            "angka": ["12", "1.234,5", "abc", "50"],
+        }
+    )
+    sebelum = profile_columns(df)
+    df_step1 = standardize_text(df, "kota")
+    df_step2, n_gagal = convert_type(df_step1, "angka", "float")
+    assert n_gagal == 1
+    sesudah = profile_columns(df_step2)
+
+    hasil = compare_reports(sebelum, sesudah).set_index("kolom")
+
+    # standardize_text: missing tetap 0, tapi n_unique turun dari 4 -> 2 -> status "berubah"
+    assert int(hasil.loc["kota", "selisih_missing"]) == 0
+    assert int(hasil.loc["kota", "selisih_unique"]) == -2
+    assert hasil.loc["kota", "status"] == "berubah"
+
+    # convert_type: dtype berubah str -> float64, missing naik +1 (karena "abc" gagal), status objektif "berubah"
+    assert hasil.loc["angka", "dtype_sebelum"] != hasil.loc["angka", "dtype_sesudah"]
+    assert int(hasil.loc["angka", "selisih_missing"]) == 1
+    assert hasil.loc["angka", "status"] == "berubah"
+
+
+def test_compare_reports_setelah_handle_outliers_cap(
+    df_kotor_kecil: pd.DataFrame,
+) -> None:
+    sebelum = profile_columns(df_kotor_kecil)
+    df_cap = handle_outliers(df_kotor_kecil, "gaji", lower=4.0, upper=8.0, action="cap")
+    sesudah = profile_columns(df_cap)
+
+    hasil = compare_reports(sebelum, sesudah).set_index("kolom")
+    gaji = hasil.loc["gaji"]
+    assert int(gaji["selisih_missing"]) == 0
+    assert float(gaji["mean_sebelum"]) == pytest.approx(10.4)
+    assert float(gaji["mean_sesudah"]) < float(gaji["mean_sebelum"])
+    assert float(gaji["selisih_mean"]) < 0
+    assert gaji["status"] == "berubah"
+
+
+# =============================================================================
+# 2. EDGE CASES — kolom baru/dihapus, nama kolom kembar, 0 baris, PyArrow
+# =============================================================================
+
+
+def test_compare_reports_kolom_baru_dan_dihapus_serta_pyarrow() -> None:
+    df_b = pd.DataFrame({"a": [1.0, np.nan], "hapus": ["x", "y"]})
+    df_a = pd.DataFrame({"a": [1.0, 2.0], "baru": [10, 20]})
+
+    hasil = compare_reports(profile_columns(df_b), profile_columns(df_a))
+    assert list(hasil["kolom"]) == ["a", "hapus", "baru"]
+
+    by_col = hasil.set_index("kolom")
+    assert by_col.loc["a", "status"] == "berubah"
+    assert by_col.loc["hapus", "status"] == "kolom dihapus"
+    assert pd.isna(by_col.loc["hapus", "n_missing_sesudah"])
+    assert by_col.loc["baru", "status"] == "kolom baru"
+    assert pd.isna(by_col.loc["baru", "n_missing_sebelum"])
+
+    # Pastikan hasil outer-join (termasuk Int64 & str dengan <NA>) lolos PyArrow / st.dataframe
+    tbl = pa.Table.from_pandas(hasil)
+    assert tbl.num_rows == 3
+
+
+def test_compare_reports_nama_kolom_kembar_tidak_cartesian() -> None:
+    df_b = pd.DataFrame([[1.0, np.nan], [2.0, 4.0]], columns=["x", "x"])
+    df_a = pd.DataFrame([[1.0, 3.0], [2.0, 4.0]], columns=["x", "x"])
+
+    hasil = compare_reports(profile_columns(df_b), profile_columns(df_a))
+    # Harus 2 baris (1-ke-1), bukan 4 baris produk Kartesius
+    assert len(hasil) == 2
+    assert list(hasil["status"]) == ["tidak berubah", "berubah"]
+    assert int(hasil.loc[1, "selisih_missing"]) == -1
+
+
+def test_compare_reports_laporan_kosong_nol_baris() -> None:
+    kosong = pd.DataFrame(columns=profile_columns(pd.DataFrame({"a": [1]})).columns)
+    hasil = compare_reports(kosong, kosong)
+    assert list(hasil.columns) == KOLOM_PERBANDINGAN
+    assert len(hasil) == 0
+
+
+# =============================================================================
+# 3. NORMAL & EDGE CASES — compare_summary
+# =============================================================================
+
+
+def test_compare_summary_setelah_drop_duplicates_dan_impute(
+    df_duplikat_kecil: pd.DataFrame,
+) -> None:
+    df_dedup = drop_duplicates(df_duplikat_kecil)
+    df_clean = impute(df_dedup, "skor", "median")
+
+    ringkasan = compare_summary(df_duplikat_kecil, df_clean)
+    assert list(ringkasan.columns) == KOLOM_RINGKASAN
+
+    by_m = ringkasan.set_index("metrik")
+    assert int(by_m.loc["Jumlah baris", "sebelum"]) == 8
+    assert int(by_m.loc["Jumlah baris", "sesudah"]) == 5
+    assert int(by_m.loc["Jumlah baris", "selisih"]) == -3
+
+    assert int(by_m.loc["Baris duplikat", "sebelum"]) == 3
+    assert int(by_m.loc["Baris duplikat", "sesudah"]) == 0
+    assert int(by_m.loc["Baris duplikat", "selisih"]) == -3
+
+    assert int(by_m.loc["Total nilai kosong", "selisih"]) < 0
+    assert pa.Table.from_pandas(ringkasan).num_rows == 4
+
+
+# =============================================================================
+# 4. FAILED / ERROR CASES
+# =============================================================================
+
+
+@pytest.mark.parametrize("bukan_df", [None, [1, 2], {"kolom": ["a"]}])
+def test_compare_error_bukan_dataframe(
+    bukan_df: object, df_kotor_kecil: pd.DataFrame
+) -> None:
+    laporan = profile_columns(df_kotor_kecil)
+    with pytest.raises(ValueError):
+        compare_reports(bukan_df, laporan)  # type: ignore[arg-type]
+    with pytest.raises(ValueError):
+        compare_reports(laporan, bukan_df)  # type: ignore[arg-type]
+    with pytest.raises(ValueError):
+        compare_summary(bukan_df, df_kotor_kecil)  # type: ignore[arg-type]
+    with pytest.raises(ValueError):
+        compare_summary(df_kotor_kecil, bukan_df)  # type: ignore[arg-type]
+
+
+def test_compare_reports_skema_tidak_sesuai_memicu_valueerror(
+    df_kotor_kecil: pd.DataFrame,
+) -> None:
+    laporan = profile_columns(df_kotor_kecil)
+
+    # Mengirim DataFrame mentah (bukan keluaran profile_columns) harus gagal
+    with pytest.raises(ValueError, match="profile_columns"):
+        compare_reports(df_kotor_kecil, laporan)
+
+    # Kolom wajib hilang
+    kurang_kolom = laporan.drop(columns=["pct_missing"])
+    with pytest.raises(ValueError, match="pct_missing"):
+        compare_reports(laporan, kurang_kolom)
+
+    # Kolom metrik bertipe bukan numerik
+    rusak = laporan.copy()
+    rusak["n_missing"] = ["dua"] * len(rusak)
+    with pytest.raises(ValueError, match="numerik"):
+        compare_reports(rusak, laporan)
+
+
+# =============================================================================
+# 5. KEMURNIAN INPUT & BATASAN ARSITEKTUR
+# =============================================================================
+
+
+def test_compare_input_tidak_berubah(df_kotor_kecil: pd.DataFrame) -> None:
+    rep_b = profile_columns(df_kotor_kecil)
+    rep_a = profile_columns(impute(df_kotor_kecil, "umur", "mean"))
+    salin_b, salin_a = rep_b.copy(deep=True), rep_a.copy(deep=True)
+    salin_df = df_kotor_kecil.copy(deep=True)
+
+    _ = compare_reports(rep_b, rep_a)
+    _ = compare_summary(df_kotor_kecil, df_kotor_kecil)
+
+    pd.testing.assert_frame_equal(rep_b, salin_b)
+    pd.testing.assert_frame_equal(rep_a, salin_a)
+    pd.testing.assert_frame_equal(df_kotor_kecil, salin_df)
+
+
+def test_compare_tidak_mengimpor_streamlit() -> None:
+    compare_path = Path(__file__).resolve().parent.parent / "src" / "compare.py"
+    tree = ast.parse(compare_path.read_text(encoding="utf-8"))
+    imports: set[str] = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            imports.update(alias.name.split(".")[0] for alias in node.names)
+        elif isinstance(node, ast.ImportFrom) and node.module:
+            imports.add(node.module.split(".")[0])
+    assert "streamlit" not in imports
