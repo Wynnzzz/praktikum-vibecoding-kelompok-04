@@ -1046,4 +1046,4 @@
 - **Analisis error (jika ada):** tidak ada error. Satu temuan perilaku: Excel multi-sheet hanya dibaca sheet pertamanya tanpa pemberitahuan. Ini sesuai tes loader yang ada, jadi bukan bug, tetapi dicatat sebagai saran UI untuk integrasi #17.
 - **Modifikasi manual:** tidak ada
 - **Tindak lanjut:** PR `test/berwyn-loader-crosstest` (terkait #19); Naufal memindahkan tabel hasil ke TESTING.md (#18)
-- **Commit terkait:** (isi setelah commit)
+- **Commit terkait:** f1b3ffe (HEAD -> test/berwyn-loader-crosstest) test: add loader cross-test file generatorgit commit -am "docs: link loader cross-test commit in prompt log"
