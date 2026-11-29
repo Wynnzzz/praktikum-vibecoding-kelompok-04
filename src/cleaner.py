@@ -6,7 +6,8 @@ import math
 import re
 
 import pandas as pd
-from pandas.api.types import is_numeric_dtype
+from pandas.api.extensions import ExtensionDtype
+from pandas.api.types import is_integer_dtype, is_numeric_dtype
 
 STRATEGI_IMPUTASI = ("mean", "median", "mode", "drop")
 
@@ -109,7 +110,9 @@ def handle_outliers(
             "cap" (potong nilai ke batas terdekat).
 
     Returns:
-        DataFrame baru. Untuk "remove", indeks di-reset.
+        DataFrame baru. Untuk "remove", indeks di-reset. Untuk "cap" pada
+        kolom integer nullable (``Int64``) dengan batas pecahan, kolom
+        diubah menjadi ``Float64`` agar nilai batas bisa disimpan.
 
     Raises:
         KeyError: Kolom tidak ada di DataFrame.
@@ -137,7 +140,14 @@ def handle_outliers(
         di_luar = ((nilai < lower) | (nilai > upper)).fillna(False)
         return hasil[~di_luar].reset_index(drop=True)
 
-    hasil[col] = hasil[col].clip(lower=lower, upper=upper)
+    seri = hasil[col]
+    batas_pecahan = any(
+        math.isfinite(float(b)) and not float(b).is_integer() for b in (lower, upper)
+    )
+    if batas_pecahan and is_integer_dtype(seri) and isinstance(seri.dtype, ExtensionDtype):
+        # Int64 nullable tidak bisa menampung nilai pecahan hasil clip.
+        seri = seri.astype("Float64")
+    hasil[col] = seri.clip(lower=lower, upper=upper)
     return hasil
 
 _SPASI_DI_TENGAH = re.compile(r"(?<=\S)\s+(?=\S)")

@@ -364,3 +364,26 @@ def test_convert_type_float_inf_numerik_dibiarkan():
     hasil, n_gagal = convert_type(df, "x", "float")
     assert hasil.loc[0, "x"] == np.inf
     assert n_gagal == 0
+
+
+def test_handle_outliers_cap_int64_batas_pecahan():
+    df = pd.DataFrame({"x": pd.array([1, 2, 50, None], dtype="Int64")})
+    hasil = handle_outliers(df, "x", -0.5, 7.5, "cap")
+    assert str(hasil["x"].dtype) == "Float64"
+    assert hasil["x"].tolist()[:3] == [1.0, 2.0, 7.5]
+    assert pd.isna(hasil.loc[3, "x"])
+
+
+def test_handle_outliers_cap_int64_batas_bulat_tetap_int64():
+    df = pd.DataFrame({"x": pd.array([1, 2, 50, None], dtype="Int64")})
+    hasil = handle_outliers(df, "x", 0, 10, "cap")
+    assert str(hasil["x"].dtype) == "Int64"
+    assert hasil["x"].tolist()[:3] == [1, 2, 10]
+    assert pd.isna(hasil.loc[3, "x"])
+
+
+def test_handle_outliers_cap_int64_dari_convert_type():
+    df = pd.DataFrame({"x": ["1", "2", "3", "4", "100"]})
+    angka, _ = convert_type(df, "x", "int")
+    hasil = handle_outliers(angka, "x", 0.5, 4.5, "cap")
+    assert hasil["x"].tolist() == [1.0, 2.0, 3.0, 4.0, 4.5]
