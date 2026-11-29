@@ -34,6 +34,7 @@
 | 28 | 29 Nov 2026 | Berwyn | Claude | Memperbaiki temuan self-review berisiko tinggi–sedang di `cleaner.py` | [lihat #28](#entri-28) | 4 perbaikan (`impute` Int64/boolean, `convert_type` int besar & datetime numerik) + 12 tes; 171 passed | Berhasil | PR `fix/berwyn-cleaner-self-review` |
 | 29 | 29 Nov 2026 | Berwyn | Claude | Skrip pembuat 4 file uji untuk uji silang `loader.py` (#19) | [lihat #29](#entri-29) | `scripts/buat_file_uji.py` + hasil muat 4 file: 3 lulus, 1 lulus dengan catatan (multi-sheet) | Berhasil | Hasil dicatat di komentar #19; saran info multi-sheet untuk #17 |
 | 30 | 29 Nov 2026 | Marshaniswah | Gemini 4 Neon | Integrasi Tahap 2 / Final Issue #17: hubungkan `profiler` & `compare` asli ke `app.py` (hapus seluruh stub) | [lihat #30](#entri-30) | Seluruh stub dihapus; `profile_columns`, `count_duplicates`, `count_inf`, `detect_outliers`, `compare_summary`, `compare_reports`, serta info multi-sheet `.xlsx` aktif; `pytest` 171/171, `AppTest`, dan benchmark 50.000 baris (0,54 dtk) lulus | Berhasil | Push `feat/marsha-ui-full`, buka PR `Closes #17` (reviewer: Berwyn) |
+| 31 | 29 Nov 2026 | Marshaniswah | Gemini 4 Neon | Memperbaiki 3 temuan review PR #50 (kolom bernama angka, pesan sukses lama, & catatan z-score data kecil) | [lihat #31](#entri-31) | `_kolom_numerik_riil` & `History.apply` mempertahankan tipe nama kolom asli (`int` Excel), format `KeyError` rapi, `last_info`/`last_warning` dibersihkan saat gagal, caption z-score data kecil ditambahkan + 1 tes regresi (`172/172` pytest & `AppTest` lulus) | Berhasil | Push ke `feat/marsha-ui-full`, minta review ulang Berwyn di PR #50 |
 
 ## Detail
 
@@ -1126,4 +1127,43 @@
 - **Modifikasi manual:** menindaklanjuti saran uji silang Berwyn pada PR #49 / Issue #19, ditambahkan helper `_deteksi_info_multisheet()` di `app.py` agar unggahan `.xlsx` multi-sheet menampilkan `st.info` daftar sheet & sheet pertama yang dibaca (terverifikasi langsung pada `tmp_uji/multi.xlsx` dari `scripts/buat_file_uji.py`).
 - **Tindak lanjut:** commit `PROMPT_LOG.md`, push branch `feat/marsha-ui-full`, dan buka PR ke `main` dengan `Closes #17` (reviewer: Berwyn).
 - **Commit terkait:** `4f891d1` feat: integrate profiler, compare, and multi-sheet notice into streamlit ui
+
+### Entri 31
+- **Tanggal:** 29 Nov 2026
+- **Anggota:** Marshaniswah
+- **Alat LLM:** Gemini 4 Neon
+- **Teknik:** Iterative refinement, Context setting, Few-shot prompting
+- **Tujuan prompt:** Menindaklanjuti hasil review Berwyn pada PR #50 — memperbaiki kegagalan deteksi & penanganan outlier untuk kolom bernama angka (mis. header tahun Excel bertipe `int`), merapikan tampilan pesan `KeyError`, menghapus banner sukses lama saat aksi berikutnya gagal, serta menambahkan catatan saran IQR saat z-score tidak dapat mendeteksi outlier pada data kecil.
+- **Prompt lengkap:**
+  ```
+  [Wynnzzz](https://github.com/Wynnzzz)left a comment
+  Integrasi penuhnya sudah rapi, terima kasih! Saya uji dengan Streamlit AppTest pada hasil merge PR ini dengan main:
+  Bug batas 0/0 dari PR [#41](https://github.com/Wynnzzz/praktikum-vibecoding-kelompok-04/pull/41) sudah hilang. Pada harga = [10, 20, 30, 25, 1000], batas otomatis 5–45, dan cap hanya memotong 1000 menjadi 45.
+  Semua stub sudah diganti modul asli (profiler, count_inf, detect_outliers, compare_summary, compare_reports), dan tidak ada exception.
+  Info multi-sheet Excel dari saran [#19](https://github.com/Wynnzzz/praktikum-vibecoding-kelompok-04/issues/19) sudah masuk.
+  python -m pytest: 171 passed, dan tidak ada konflik dengan main.
+  Masih ada satu hal yang perlu diperbaiki sebelum merge.
+  Perlu diperbaiki
+  Deteksi outlier gagal untuk kolom yang namanya angka
+  _kolom_numerik_riil mengubah nama kolom non-string menjadi str(col):
+  hasil.append(str(col) if not isinstance(col, str) else col)
+  Padahal detect_outliers(df_current, "2024", ...) mencari kolom bertipe int 2024, jadi muncul KeyError.
+  Diuji dengan df = pd.DataFrame({2024: [1, 2, 3, 100], 2025: [5, 6, 7, 8]}):
+  Bagian 2 menampilkan error "Kolom '2024' tidak ditemukan di data."
+  Aksi handle_outliers untuk kolom itu ikut nonaktif.
+  Ini bukan kasus langka: header berupa tahun atau angka pada file Excel dibaca pd.read_excel sebagai int.
+  Usulan:
+  Simpan nama kolom aslinya: hasil.append(col).
+  Saat menampilkan KeyError, pakai st.error(err.args[0]), karena str(KeyError(...)) menambahkan tanda kutip ganda di pesan.
+  Catatan kecil (tidak memblokir)
+  Pesan sukses lama masih tampil saat aksi gagal (catatan dari review PR [#41](https://github.com/Wynnzzz/praktikum-vibecoding-kelompok-04/pull/41)). Contohnya impute mean pada harga (sukses), lalu impute mean pada kota (gagal): pesan hijau "berhasil diterapkan" dan pesan error tampil bersamaan. Kosongkan last_info dan last_warning di cabang except.
+  Peringatan z-score untuk data kecil (opsional). Dengan ambang 3, z-score tidak bisa mendeteksi outlier bila nilai finite ≤ 10 (|z| maksimum = (n-1)/√n). Contohnya [1, 2, 3, 4, 100] menampilkan 0 outlier. Bisa ditambah st.caption yang menyarankan IQR.
+  Setelah poin kolom bernama angka diperbaiki, saya review ulang.
+  ```
+- **Ringkasan respons:** LLM memperbaiki seluruh poin review pada `app.py` dan menemukan masalah lanjutan di `src/history.py` (`History._eksekusi_langkah` sebelumnya menolak nama kolom non-`str` sehingga `handle_outliers` pada kolom `int` `2024` akan gagal saat diterapkan). Perbaikan meliputi: (1) `_kolom_numerik_riil(df)` menyimpan nama kolom asli (`hasil.append(col)`) dan `History._eksekusi_langkah` menerima nama kolom hashable non-kosong termasuk `int`, (2) helper `_format_error(err)` menggunakan `err.args[0]` untuk `KeyError`, (3) `last_info` dan `last_warning` dikosongkan pada cabang `except` di Bagian 3, (4) helper `_catatan_zscore_data_kecil()` menampilkan `st.caption` saran IQR di Bagian 2 & 3 saat `(n - 1) / sqrt(n) <= threshold`, serta (5) menambah tes regresi `test_apply_dan_ekspor_kolom_bernama_angka` di `tests/test_history.py`. Verifikasi: `python -m pytest -q` (172 passed, 1,44 detik), `AppTest` seluruh skenario regresi PR #50 (`FULL_INTEGRATION_APPTEST_PASSED`), dan benchmark 50.000 baris selesai dalam 0,48 detik.
+- **Hasil:** Berhasil
+- **Analisis error (jika ada):** saat menguji end-to-end kolom bertipe `int` (`2024`), terdeteksi pula validasi `isinstance(step.column, str)` di `src/history.py` yang menolak kolom angka saat `History.apply` dipanggil; langsung diperbaiki dan dikunci dengan tes regresi `test_apply_dan_ekspor_kolom_bernama_angka`.
+- **Modifikasi manual:** tidak ada
+- **Tindak lanjut:** commit `PROMPT_LOG.md`, push ke branch `feat/marsha-ui-full` (memperbarui PR #50), dan beri kabar ke Berwyn untuk review ulang.
+- **Commit terkait:** `c8e78e6` fix: preserve numeric column names, clear stale feedback, and add small-n zscore hint
 
