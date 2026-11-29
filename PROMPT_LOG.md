@@ -32,6 +32,7 @@
 
 | 27 | 29 Nov 2026 | Berwyn | Claude | Self-review `src/cleaner.py`: mutasi input, NaN/tipe campuran, kontrak SPEC, kasus belum dites | [lihat #27](#entri-27) | Tabel 13 temuan (1 tinggi, 4 sedang, 8 rendah), semua dibuktikan dengan menjalankan kode; tidak ada fungsi yang mengubah input | Berhasil | Perbaiki temuan tinggi–sedang (Entri 28) |
 | 28 | 29 Nov 2026 | Berwyn | Claude | Memperbaiki temuan self-review berisiko tinggi–sedang di `cleaner.py` | [lihat #28](#entri-28) | 4 perbaikan (`impute` Int64/boolean, `convert_type` int besar & datetime numerik) + 12 tes; 171 passed | Berhasil | PR `fix/berwyn-cleaner-self-review` |
+| 29 | 29 Nov 2026 | Berwyn | Claude | Skrip pembuat 4 file uji untuk uji silang `loader.py` (#19) | [lihat #29](#entri-29) | `scripts/buat_file_uji.py` + hasil muat 4 file: 3 lulus, 1 lulus dengan catatan (multi-sheet) | Berhasil | Hasil dicatat di komentar #19; saran info multi-sheet untuk #17 |
 
 ## Detail
 
@@ -1017,4 +1018,32 @@
 - **Analisis error (jika ada):** satu tes buatan LLM sendiri salah: `"1.234.567.890.123.456.789"` dikira di luar rentang int64, padahal nilainya ±1,2 × 10¹⁸ (batas int64 ±9,2 × 10¹⁸). LLM memeriksa ulang, lalu mengganti contohnya dengan angka yang benar-benar di luar rentang, tanpa mengubah kode perbaikan.
 - **Modifikasi manual:** tidak ada
 - **Tindak lanjut:** PR `fix/berwyn-cleaner-self-review` ke `main` (terkait #19); temuan rendah Entri 27 dicatat untuk dikerjakan bila waktu cukup
-- **Commit terkait:** fede921 (HEAD -> fix/berwyn-cleaner-self-review) fix: handle Int64/boolean impute, large ints, and numeric dates in cleaner
+- **Commit terkait:** `fede921` fix: handle Int64/boolean impute, large ints, and numeric dates in cleaner
+
+### Entri 29
+- **Tanggal:** 29 Nov 2026
+- **Anggota:** Berwyn Izzut Taghyir
+- **Alat LLM:** Claude (Claude Code, model Opus 5.5)
+- **Teknik:** Constraint prompting ("hanya pandas dan openpyxl"), Output formatting (daftar 4 file bernomor dengan isi yang ditentukan)
+- **Tujuan prompt:** membuat file uji nyata (bukan objek di memori) untuk uji silang `src/loader.py` milik Marshaniswah, sesuai bagian Berwyn di Issue #19
+- **Prompt lengkap:**
+  ```
+  Tulis skrip Python singkat yang membuat 4 file uji di folder tmp_uji/:
+  1) latin1.csv  - encoding latin-1, berisi kata "Café" dan "José"
+  2) titikkoma.csv - pemisah ";" dan angka "1.234,5"
+  3) kosong.csv  - 0 byte
+  4) multi.xlsx  - 2 sheet berbeda
+  Hanya pandas dan openpyxl.
+  ```
+- **Ringkasan respons:** LLM menulis skrip yang membuat keempat file, lalu menjalankannya dan memeriksa `latin1.csv` per byte (`é` tersimpan sebagai `0xE9`, jadi benar latin-1, bukan UTF-8). Tanpa diminta, LLM juga memuat keempat file dengan `load_file` dari `main`:
+  - `latin1.csv`: `José`, `Café Nusantara` terbaca benar.
+  - `titikkoma.csv` (`decimal=","`): pemisah `;` terdeteksi, `1.234,5` → 1234.5.
+  - `kosong.csv`: `LoadError: File 'kosong.csv' kosong (0 byte).`
+  - `multi.xlsx`: hanya sheet pertama yang dibaca, sheet kedua diabaikan tanpa pemberitahuan.
+
+  LLM mengingatkan bahwa `tmp_uji/` belum ada di `.gitignore`. Skrip lalu disimpan sebagai `scripts/buat_file_uji.py` (ditambah petunjuk cara menjalankan), `tmp_uji/` ditambahkan ke `.gitignore`, dan tabel hasil uji dikirim sebagai komentar di Issue #19.
+- **Hasil:** Berhasil
+- **Analisis error (jika ada):** tidak ada error. Satu temuan perilaku: Excel multi-sheet hanya dibaca sheet pertamanya tanpa pemberitahuan. Ini sesuai tes loader yang ada, jadi bukan bug, tetapi dicatat sebagai saran UI untuk integrasi #17.
+- **Modifikasi manual:** tidak ada
+- **Tindak lanjut:** PR `test/berwyn-loader-crosstest` (terkait #19); Naufal memindahkan tabel hasil ke TESTING.md (#18)
+- **Commit terkait:** `f1b3ffe` test: add loader cross-test file generator

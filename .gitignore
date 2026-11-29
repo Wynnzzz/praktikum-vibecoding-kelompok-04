@@ -19,3 +19,6 @@ Thumbs.db
 
 # File sementara Excel
 ~$*.xlsx
+
+# File uji sementara (scripts/buat_file_uji.py)
+tmp_uji/
