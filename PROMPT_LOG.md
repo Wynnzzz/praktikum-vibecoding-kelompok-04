@@ -21,6 +21,8 @@
 | 16 | 29 Nov 2026 | Naufal | Claude Sonnet 5.5 | Menyusun spesifikasi teknis & rencana implementasi 6 issue (#4, #12–#16) | [lihat #16](#entri-16) | Dokumen spesifikasi teknis lengkap (kontrak, edge case pandas 3 & z-score `n<=10`, desain fixture & dataset, urutan branch) | Berhasil | Konfirmasi keputusan desain & mulai dari `#16` |
 | 17 | 29 Nov 2026 | Naufal | Gemini 4 Neon | Mengimplementasikan `tests/conftest.py` (7 fixture DataFrame kotor kecil, #16) | [lihat #17](#entri-17) | 7 fixture deterministik + docstring hitungan manual; 89/89 tes existing lulus & angka manual terverifikasi | Berhasil | Tambah unit test khusus `conftest.py` sebelum commit |
 | 18 | 29 Nov 2026 | Naufal | Gemini 4 Neon | Review objectives/I-O & buat unit test `tests/test_conftest.py` (normal, edge, failed, isolasi) | [lihat #18](#entri-18) | 12 tes di `tests/test_conftest.py` lulus; total `pytest` 101/101 lulus | Berhasil | Commit `tests/conftest.py` & `tests/test_conftest.py`, buka PR `#16` |
+| 19 | 29 Nov 2026 | Naufal | Gemini 4 Carbon | Review arsitektur & audit potensi bug rencana #12 sebelum coding | [lihat #19](#entri-19) | Menemukan 5 isu teknis (`pd.NA`, `ArrowInvalid` header campuran, kolom kembar, `±inf`/`bool`, dtype); keputusan `count_inf` terpisah | Berhasil | Terapkan seluruh mitigasi saat implementasi `#12` |
+| 20 | 29 Nov 2026 | Naufal | Gemini 4 Neon | Implementasi `src/profiler.py` (#12), unit test, & perbaikan hasil adversarial audit | [lihat #20](#entri-20) | `profile_columns`, `count_duplicates`, `count_inf` + 21 tes (`127/127` total lulus); diperbaiki overflow `1e308` & fallback unhashable | Berhasil | Commit kode, isi hash di log, buka PR `#12` |
 
 ## Detail
 
@@ -801,5 +803,48 @@
 - **Modifikasi manual:** peninjauan cakupan test case (normal, edge, failed/guard, isolasi) sebelum commit.
 - **Tindak lanjut:** commit `tests/conftest.py`, `tests/test_conftest.py`, dan `PROMPT_LOG.md`, push ke `test/naufal-conftest`, lalu buka PR `Closes #16`.
 - **Commit terkait:** `fe8460a` test: add shared dirty dataframe fixtures and verification tests
+
+### Entri 19
+- **Tanggal:** 29 Nov 2026, 10.45 WIB
+- **Anggota:** Naufal
+- **Alat LLM:** Gemini 4 Carbon
+- **Teknik:** Role prompting, Chain of thought, Context setting
+- **Tujuan prompt:** Melakukan review arsitektur dan audit potensi bug terhadap rencana Issue #12 (`profile_columns` & `count_duplicates`) sebelum menulis kode
+- **Prompt lengkap:**
+  ```
+  sudah di branch task #12.
+
+  khusus task/prompt ini, kamu adalah senior software architect/reviewer.
+  review dan assess plan dulu sebelum implementasi.
+  cek apakah ditemukan potensial problem.
+  report back your findings.
+
+  if all good, tell it is good to proceed to implementation.
+  if issues found, report back to me.
+  ```
+- **Ringkasan respons:** LLM menguji perilaku `pandas 3.1.1` + `PyArrow` dan menemukan 5 potensi masalah: (1) `float(pd.NA)` crash `TypeError` pada kolom `Int64` all-`<NA>` atau 1-nilai, (2) header campuran Excel (`int`+`str`) memicu `ArrowInvalid` di `st.dataframe`, (3) nama kolom kembar menyebabkan `df[col]` mengembalikan `DataFrame` alih-alih `Series`, (4) `bool`/`boolean`/`complex` dan `±inf` merusak statistik + memicu `RuntimeWarning`, (5) konsistensi dtype saat 0 baris.
+- **Hasil:** Berhasil
+- **Analisis error (jika ada):** tidak ada error; seluruh potensi bug terdeteksi sebelum implementasi melalui uji perilaku `pandas 3.1.1` dan `pyarrow.Table.from_pandas`.
+- **Modifikasi manual:** keputusan desain untuk tetap menjaga skema 10 kolom `SPEC.md` pada `profile_columns` (mengabaikan `±inf` di statistik dasar, selaras dengan `src/cleaner.py` PR #43) dan memisahkan pelaporan `±inf` ke helper `count_inf(df)`.
+- **Tindak lanjut:** lanjut implementasi `src/profiler.py` dan `tests/test_profiler.py` dengan seluruh mitigasi di atas.
+- **Commit terkait:** *(perencanaan pra-implementasi; kode di Entri 20)*
+
+### Entri 20
+- **Tanggal:** 29 Nov 2026, 12.06 WIB
+- **Anggota:** Naufal
+- **Alat LLM:** Gemini 4 Neon
+- **Teknik:** Iterative refinement, Self-review, Constraint prompting
+- **Tujuan prompt:** Mengimplementasikan `src/profiler.py` (#12: `profile_columns`, `count_duplicates`, `count_inf`), menyusun unit test `tests/test_profiler.py`, lalu melakukan adversarial audit dan perbaikan
+- **Prompt lengkap:**
+  ```
+  ok. all checked. sekarang implemen
+  (dilanjutkan dengan audit: "audit. apakah ada potential issues?" -> "oke. aplikasikan")
+  ```
+- **Ringkasan respons:** LLM mengimplementasikan `src/profiler.py` (bebas `streamlit`, tidak memodifikasi `df`, `str(col)`, `iloc`, filter numerik riil, `±inf` diabaikan di statistik) dan 19 tes awal di `tests/test_profiler.py`. Pada tahap adversarial audit ditemukan 2 celah tambahan: (1) overflow `±1e308` saat menghitung `std` menghasilkan `inf` + `RuntimeWarning`, dan (2) fallback `.astype(str)` pada sel `dict`/`set` menyamakan `1` dan `"1"`. Keduanya diperbaiki via `_ke_float_aman` (`math.isfinite`), `np.errstate`, dan `_kunci_kanonik`, serta ditambah 2 tes regresi (21/21 tes profiler lulus; total 127/127 `pytest` lulus).
+- **Hasil:** Berhasil
+- **Analisis error (jika ada):** pada angka finite ekstrem `±1e308`, filter `±inf` lolos sehingga `std(ddof=1)` mengalami overflow kuadrat menjadi `inf`. Ditangani dengan membungkus kalkulasi statistik dalam `np.errstate` dan mengubah hasil non-finite menjadi `NaN`.
+- **Modifikasi manual:** peninjauan hasil ekspor CSV *before/after* (termasuk dataset 50.000 baris seed `42`) dan penyelarasan penanganan `±inf` dengan update `src/cleaner.py` dari `main`.
+- **Tindak lanjut:** commit `src/profiler.py` & `tests/test_profiler.py`, tautkan hash commit, push ke `feat/naufal-profile-columns`, lalu buka PR `Closes #12` (reviewer: Berwyn).
+- **Commit terkait:** `d4bad98` feat: add per-column data quality report and duplicate counter
 
 
