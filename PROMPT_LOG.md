@@ -35,6 +35,7 @@
 | 30 | 29 Nov 2026 | Marshaniswah | Gemini 4 Neon | Integrasi Tahap 2 / Final Issue #17: hubungkan `profiler` & `compare` asli ke `app.py` (hapus seluruh stub) | [lihat #30](#entri-30) | Seluruh stub dihapus; `profile_columns`, `count_duplicates`, `count_inf`, `detect_outliers`, `compare_summary`, `compare_reports`, serta info multi-sheet `.xlsx` aktif; `pytest` 171/171, `AppTest`, dan benchmark 50.000 baris (0,54 dtk) lulus | Berhasil | Push `feat/marsha-ui-full`, buka PR `Closes #17` (reviewer: Berwyn) |
 | 31 | 29 Nov 2026 | Marshaniswah | Gemini 4 Neon | Memperbaiki 3 temuan review PR #50 (kolom bernama angka, pesan sukses lama, & catatan z-score data kecil) | [lihat #31](#entri-31) | `_kolom_numerik_riil` & `History.apply` mempertahankan tipe nama kolom asli (`int` Excel), format `KeyError` rapi, `last_info`/`last_warning` dibersihkan saat gagal, caption z-score data kecil ditambahkan + 1 tes regresi (`172/172` pytest & `AppTest` lulus) | Berhasil | Push ke `feat/marsha-ui-full`, minta review ulang Berwyn di PR #50 |
 | 32 | 29 Nov 2026 | Marshaniswah | Gemini 4 Neon | Menyusun uji silang antarmodul untuk `src/profiler.py` & `src/compare.py` (#19) | [lihat #32](#entri-32) | 12 tes uji silang di `tests/test_crosstest_profiler_compare.py` + tabel hasil uji untuk #19/#18; `pytest` 184/184 lulus (uji 50.000 baris 0,19 dtk); 2 catatan kecil non-memblokir | Berhasil | Push `test/marsha-profiler-compare-crosstest`, buka PR review Naufal, tempel tabel hasil di komentar #19 |
+| 33 | 29 Nov 2026 | Marshaniswah | Gemini 4 Neon | Polish UI bertema laut pastel, maskot Kora, & visualisasi SVG interaktif (#52) | [lihat #33](#entri-33) | 5 ilustrasi lokal Kora (~90 KB total), `.streamlit/config.toml`, Panggung Kejernihan Laut (skor 0–100% + gauge SVG), peta kelengkapan kolom, diagram zona outlier SVG, kartu reaksi & Before→After; iterasi dari feedback visual & screenshot (`184/184` pytest, 5 state `AppTest`, benchmark 50k 0,74 dtk lulus) | Berhasil | Push `feat/marsha-ui-ponyo`, buka PR `Closes #52` (reviewer: Berwyn) |
 
 ## Detail
 
@@ -1223,4 +1224,36 @@
 - **Modifikasi manual:** menghapus 1 baris kosong di tabel Ringkasan `PROMPT_LOG.md` (antara entri 26 dan 27).
 - **Tindak lanjut:** commit `PROMPT_LOG.md`, push branch `test/marsha-profiler-compare-crosstest`, buka PR ke `main` (reviewer: Naufal), dan tempel tabel hasil uji ke komentar Issue #19.
 - **Commit terkait:** `75856f8` test: add cross-module tests for profiler and compare (#19)
+
+### Entri 33
+- **Tanggal:** 29 Nov 2026
+- **Anggota:** Marshaniswah
+- **Alat LLM:** Gemini 4 Neon
+- **Teknik:** Iterative refinement, Context setting, Constraint prompting, Multimodal feedback (screenshot)
+- **Tujuan prompt:** Memoles antarmuka Streamlit (`app.py`, `.streamlit/config.toml`, `assets/`) dengan tema laut pastel hangat, maskot ikan kecil orisinal **Kora** (5 ekspresi lokal), dan visualisasi data SVG yang bereaksi langsung terhadap kejernihan data (Issue #52, opsional), lalu menyempurnakan tata letak melalui pratinjau langsung dan tangkapan layar.
+- **Prompt lengkap:**
+  ```
+  [Iterasi 1 — Draf konsep di .github/ISSUE_TEMPLATE/fitur.md + diskusi pilihan]
+  Ide tampilan per tahap:
+  Belum unggah / Tahap 1 (F1): maskot ikan kecil ceria di ombak menyapa untuk mengunggah CSV/Excel.
+  Tahap 2 (F2–F3 Laporan & Outlier): maskot memakai kaca pembesar memeriksa kualitas data, duplikat, outlier, dan ±inf.
+  Tahap 3–5 (F4–F5 Aksi & Log/Undo): maskot sibuk membersihkan data dengan gelembung/percikan air (dan ekspresi kaget lucu saat validasi error).
+  Tahap 6–7 (AC2 Perbandingan & F6 Unduh): maskot merayakan data yang sudah bersih di air jernih siap diunduh.
+  Tema warna & tipografi: palet laut pastel hangat (biru laut lembut, merah koral, krem) melalui .streamlit/config.toml + CSS ringan di app.py.
+  Batasan aman: hanya aset lokal (tidak bergantung URL eksternal), tidak memperlambat uji 50.000 baris, tidak mengubah src/ maupun kontrak SPEC.md, dan dipotong bila mengganggu stabilitas fitur wajib menjelang code freeze.
+  -> Pilihan: "opsi A dan B. Opsi 1 paling dibuatkan nama maskot. dan boleh kita buatkan github issue"
+
+  [Iterasi 2 — Umpan balik visual setelah preview pertama di localhost:8501]
+  aku tuh mikirnya lebih maen ke visualisasinya ya, ini mah kayak ngasi2 logo aja setiap stepnya. jadinya si kora ga terllau keliatan dan mungkin karna pakai streamlit jadinya ga terlalu fleksibel ya untuk kreatifitiasnya
+  -> Konfirmasi konsep rombak visual: "boleh gas"
+
+  [Iterasi 3 — Umpan balik multimodal (melampirkan screenshot halaman awal)]
+  sisa yg penejlasan dibawah Asisten Pembersihan Data dijadiin tengah. terus coba baru kita PR
+  ```
+- **Ringkasan respons:** LLM mengembalikan template `.github/ISSUE_TEMPLATE/fitur.md` ke kondisi bersih, membuat GitHub Issue #52, membuat 5 ilustrasi maskot ikan kecil **Kora** bergaya cat air konsisten dan dikompres ringan ke `assets/maskot_{sapa,periksa,bersih,kaget,rayakan}.jpg` (360×360, total ~90 KB tanpa URL eksternal), serta menambahkan `.streamlit/config.toml`. Pada iterasi pertama, antarmuka masih memakai strip logo kecil di tiap header; setelah umpan balik visual di iterasi kedua, `app.py` dirombak menjadi **Panggung Sambutan Storybook** (Kora 192px + ombak SVG + 3 kartu alur), **Panggung Kejernihan Laut Dinamis** (warna air keruh → sedang → jernih mengikuti skor 0–100% + gauge lingkaran SVG + gelembung masalah + Kora 172px), **Peta Kelengkapan Kolom** (bar biru vs koral), **Diagram Zona Aman & Outlier SVG** (`[lower, upper]`, median, titik outlier koral), **Kartu Reaksi Aksi** (muncul hanya saat sukses/error), dan **Kartu Transformasi Before → After** di Bagian 6. Pada iterasi ketiga (dari screenshot), pergeseran teks subjudul akibat override CSS bawaan `<p>` Streamlit diperbaiki memakai `<div>` dan selektor spesifik `margin: 0 auto !important; text-align: center !important;`. Verifikasi akhir: `python -m pytest -q` (**184 passed**), `AppTest` 5 transisi Kora (`KORA_UI_ALL_5_STATES_PASSED`), regresi integrasi (`FULL_INTEGRATION_APPTEST_PASSED`), dan benchmark 50.000 baris (**0,74 detik**).
+- **Hasil:** Berhasil
+- **Analisis error (jika ada):** (1) Saat preview pertama, pendekatan stiker 48px per judul terasa repetitif sehingga dirombak ke visualisasi data & panggung laut dinamis. (2) Pada screenshot iterasi kedua, teks subjudul di bawah *"Asisten Pembersihan Data"* bergeser ke kiri karena aturan `[data-testid="stMarkdownContainer"] p { margin: 0 0 1rem; }` bawaan Streamlit menimpa `margin: 0 auto`; teratasi dengan mengganti `<p>` ke `<div>` dan menaikkan spesifisitas CSS.
+- **Modifikasi manual:** tidak ada
+- **Tindak lanjut:** commit `PROMPT_LOG.md`, push branch `feat/marsha-ui-ponyo`, dan buka PR ke `main` dengan `Closes #52` (reviewer: Berwyn).
+- **Commit terkait:** `9165b22` feat: add ocean theme, Kora mascot clarity stage, and SVG data visualizations (#52)
 
