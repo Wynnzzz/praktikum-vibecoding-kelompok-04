@@ -29,12 +29,12 @@
 | 24 | 29 Nov 2026 | Naufal | Gemini 4 Carbon | Audit rencana & skema `compare_reports` / `compare_summary` (#14) sebelum coding | [lihat #24](#entri-24) | Menemukan 4 celah draf desain (`status` netral vs `"membaik"`/`"memburuk"`, kolom kembar, `Int64` nullable, validasi skema) | Berhasil | Implementasikan `src/compare.py` sesuai hasil audit |
 | 25 | 29 Nov 2026 | Naufal | Gemini 4 Neon | Implementasi `src/compare.py` (#14) dan 15 unit test awal di `tests/test_compare.py` | [lihat #25](#entri-25) | `compare_reports` + `compare_summary` + 15 tes (`156/156` total lulus); diperbaiki urutan kolom `outer` merge | Berhasil | Lanjut audit ulang seluruh kasus uji & validasi |
 | 26 | 29 Nov 2026 | Naufal | Gemini 4 Carbon / Neon | Audit ulang, hardening validasi, & 3 tes tambahan `src/compare.py` (#14) | [lihat #26](#entri-26) | Menemukan 3 celah (`n_missing=inf`, skema kembar/kosong, overflow `selisih_mean`) & 2 skenario uji; diperbaiki + 18/18 tes compare (`159/159` lulus) | Berhasil | Commit `PROMPT_LOG.md`, push & buka PR `#14` |
-
 | 27 | 29 Nov 2026 | Berwyn | Claude | Self-review `src/cleaner.py`: mutasi input, NaN/tipe campuran, kontrak SPEC, kasus belum dites | [lihat #27](#entri-27) | Tabel 13 temuan (1 tinggi, 4 sedang, 8 rendah), semua dibuktikan dengan menjalankan kode; tidak ada fungsi yang mengubah input | Berhasil | Perbaiki temuan tinggi–sedang (Entri 28) |
 | 28 | 29 Nov 2026 | Berwyn | Claude | Memperbaiki temuan self-review berisiko tinggi–sedang di `cleaner.py` | [lihat #28](#entri-28) | 4 perbaikan (`impute` Int64/boolean, `convert_type` int besar & datetime numerik) + 12 tes; 171 passed | Berhasil | PR `fix/berwyn-cleaner-self-review` |
 | 29 | 29 Nov 2026 | Berwyn | Claude | Skrip pembuat 4 file uji untuk uji silang `loader.py` (#19) | [lihat #29](#entri-29) | `scripts/buat_file_uji.py` + hasil muat 4 file: 3 lulus, 1 lulus dengan catatan (multi-sheet) | Berhasil | Hasil dicatat di komentar #19; saran info multi-sheet untuk #17 |
 | 30 | 29 Nov 2026 | Marshaniswah | Gemini 4 Neon | Integrasi Tahap 2 / Final Issue #17: hubungkan `profiler` & `compare` asli ke `app.py` (hapus seluruh stub) | [lihat #30](#entri-30) | Seluruh stub dihapus; `profile_columns`, `count_duplicates`, `count_inf`, `detect_outliers`, `compare_summary`, `compare_reports`, serta info multi-sheet `.xlsx` aktif; `pytest` 171/171, `AppTest`, dan benchmark 50.000 baris (0,54 dtk) lulus | Berhasil | Push `feat/marsha-ui-full`, buka PR `Closes #17` (reviewer: Berwyn) |
 | 31 | 29 Nov 2026 | Marshaniswah | Gemini 4 Neon | Memperbaiki 3 temuan review PR #50 (kolom bernama angka, pesan sukses lama, & catatan z-score data kecil) | [lihat #31](#entri-31) | `_kolom_numerik_riil` & `History.apply` mempertahankan tipe nama kolom asli (`int` Excel), format `KeyError` rapi, `last_info`/`last_warning` dibersihkan saat gagal, caption z-score data kecil ditambahkan + 1 tes regresi (`172/172` pytest & `AppTest` lulus) | Berhasil | Push ke `feat/marsha-ui-full`, minta review ulang Berwyn di PR #50 |
+| 32 | 29 Nov 2026 | Marshaniswah | Gemini 4 Neon | Menyusun uji silang antarmodul untuk `src/profiler.py` & `src/compare.py` (#19) | [lihat #32](#entri-32) | 12 tes uji silang di `tests/test_crosstest_profiler_compare.py` + tabel hasil uji untuk #19/#18; `pytest` 184/184 lulus (uji 50.000 baris 0,19 dtk); 2 catatan kecil non-memblokir | Berhasil | Push `test/marsha-profiler-compare-crosstest`, buka PR review Naufal, tempel tabel hasil di komentar #19 |
 
 ## Detail
 
@@ -1166,4 +1166,61 @@
 - **Modifikasi manual:** tidak ada
 - **Tindak lanjut:** commit `PROMPT_LOG.md`, push ke branch `feat/marsha-ui-full` (memperbarui PR #50), dan beri kabar ke Berwyn untuk review ulang.
 - **Commit terkait:** `c8e78e6` fix: preserve numeric column names, clear stale feedback, and add small-n zscore hint
+
+### Entri 32
+- **Tanggal:** 29 Nov 2026
+- **Anggota:** Marshaniswah
+- **Alat LLM:** Gemini 4 Neon
+- **Teknik:** Role prompting, Context setting, Few-shot prompting, Constraint prompting, Output formatting
+- **Tujuan prompt:** Melaksanakan uji silang antarmodul (Issue #19) terhadap `src/profiler.py` dan `src/compare.py` (milik Naufal) bersama `src/loader.py`, `src/cleaner.py`, dan `src/history.py`, mencakup edge case, immutability, dan uji skala 50.000 baris (AC1).
+- **Prompt lengkap:**
+  ```
+  Kamu adalah QA engineer & senior Python developer yang teliti pada pengujian silang antarmodul (integration & adversarial testing) untuk pipeline pandas.
+
+  KONTEKS
+  Pada repositori praktikum-vibecoding-kelompok-04 (main terbaru: ad65c1e), seluruh modul inti sudah terintegrasi:
+  - src/loader.py (Marshaniswah): load_file, LoadError
+  - src/cleaner.py (Berwyn): impute, drop_duplicates, handle_outliers, standardize_text, convert_type
+  - src/history.py (Marshaniswah): History, Step
+  - src/profiler.py (Naufal): profile_columns, count_duplicates, count_inf, detect_outliers
+  - src/compare.py (Naufal): compare_reports, compare_summary
+
+  TUGAS (ISSUE #19 — UJI SILANG PROFILER & COMPARE)
+  Pada branch baru test/marsha-profiler-compare-crosstest dari main, susun pengujian silang terhadap src/profiler.py dan src/compare.py (milik Naufal) di file baru tests/test_crosstest_profiler_compare.py, lalu jalankan dan laporkan hasilnya secara objektif:
+
+  1. Alur silang loader -> profiler:
+     - Muat file nyata di tmp_path (CSV pemisah ';' dengan decimal=',', CSV encoding latin-1, dan Excel .xlsx dengan header angka 2024/2025) lewat load_file, lalu uji profile_columns, count_duplicates, dan detect_outliers.
+  2. Konsistensi silang profiler <-> cleaner:
+     - Pastikan count_duplicates(df) selalu sama dengan len(df) - len(drop_duplicates(df)) termasuk saat ada NaN/pd.NA dan sesudah standardize_text memunculkan duplikat baru.
+     - Uji detect_outliers (IQR & z-score) bersama handle_outliers (remove & cap): cek batas tepat di tepi (x == lower / x == upper), kolom Int64 nullable dengan batas pecahan, kolom mengandung ±inf, kolom konstan, dan kolom semua NaN.
+  3. Alur silang History (multi-aksi + undo) -> compare:
+     - Jalankan rangkaian 5 aksi cleaner lewat History.apply, lalu cek akurasi angka compare_reports dan compare_summary terhadap hitungan manual.
+     - Setelah seluruh langkah di-undo kembali ke awal, pastikan compare_reports menandai seluruh kolom "tidak berubah" dan compare_summary berselisih 0.
+  4. Edge case, immutability, & validasi compare_reports / compare_summary:
+     - Kolom baru & kolom dihapus (cek pula nilai dtype_sebelum/dtype_sesudah pada sisi yang kosong), nama kolom kembar, tipe category/datetime64/boolean nullable, DataFrame 0 baris, input tidak berubah (immutability), dan penolakan skema tidak valid (ValueError).
+  5. Uji skala AC1 (50.000 baris):
+     - Verifikasi profile_columns, count_duplicates, count_inf, detect_outliers, compare_reports, dan compare_summary berjalan tanpa error pada 50.000 baris dan catat waktu eksekusinya.
+
+  CONTOH KASUS & HASIL YANG DIHARAPKAN (FEW-SHOT)
+  - CSV ';' + decimal=',' berisi "1.234,5" dan "25,75": load_file menghasilkan float64, lalu profile_columns menghitung mean=630.125 tanpa NaN.
+  - Data dengan nilai np.inf: count_inf melaporkan jumlah ±inf, detect_outliers menandai ±inf sebagai outlier (True), dan periksa konsistensinya saat diteruskan ke handle_outliers(action="remove"/"cap").
+  - Setelah standardize_text menyamakan " Bandung " dan "bandung": count_duplicates naik dan selisih_unique di compare_reports bernilai negatif dengan status "berubah".
+
+  BATASAN
+  - Python 3.12, pandas 3.1.1, numpy 2.5.5, pytest 9.2.0; tanpa library baru.
+  - JANGAN mengubah src/profiler.py, src/compare.py, atau modul src/ lain. Jika ditemukan bug atau ketidakkonsistenan antarmodul, JANGAN disembunyikan — buktikan dengan hasil eksekusi aktual dan catat jelas sebagai temuan bug/catatan untuk Issue #19.
+  - Jangan sentuh .github/ISSUE_TEMPLATE/fitur.md.
+  - Jalankan python -m pytest -q untuk memastikan seluruh tes existing + tes uji silang terverifikasi.
+
+  FORMAT OUTPUT
+  1) File tests/test_crosstest_profiler_compare.py yang bersih dan mudah dibaca.
+  2) Ringkasan eksekusi pytest dan daftar temuan bug/catatan silang (jika ada).
+  3) Tabel hasil uji silang (kolom: No | Modul / Skenario | Input | Hasil yang diharapkan | Hasil sebenarnya | Status) yang siap ditempel ke komentar Issue #19 dan TESTING.md (#18).
+  ```
+- **Ringkasan respons:** LLM menjalankan probe eksploratif terhadap perilaku silang antarmodul, lalu menulis 12 skenario uji silang dalam 5 kelompok di `tests/test_crosstest_profiler_compare.py` tanpa mengubah modul di `src/`. Seluruh 12 tes uji silang lulus dalam 1,39 detik (uji skala 50.000 baris selesai dalam 0,19 detik) dan total suite repo `python -m pytest -q`: **184 passed** (1,73 detik). Tidak ditemukan bug pemblokir di `src/profiler.py` maupun `src/compare.py`; dicatat 2 catatan kecil non-memblokir (perbedaan pengecekan `bool` antara `profiler.detect_outliers` dan `cleaner.handle_outliers`, serta belum divalidasinya rentang `pct_missing` `[0, 100]` untuk input buatan manual di `compare_reports`).
+- **Hasil:** Berhasil
+- **Analisis error (jika ada):** pada eksekusi `pytest` pertama, 2 tes yang memakai `History` gagal dengan `NotImplementedError` karena kesalahan penulisan konstruktor `History(df)` di file tes (padahal parameter opsional pertama `History.__init__` adalah `cleaner_funcs`, bukan `df`); setelah diperbaiki menjadi `History()`, seluruh 184 tes langsung lulus.
+- **Modifikasi manual:** menghapus 1 baris kosong di tabel Ringkasan `PROMPT_LOG.md` (antara entri 26 dan 27).
+- **Tindak lanjut:** commit `PROMPT_LOG.md`, push branch `test/marsha-profiler-compare-crosstest`, buka PR ke `main` (reviewer: Naufal), dan tempel tabel hasil uji ke komentar Issue #19.
+- **Commit terkait:** `75856f8` test: add cross-module tests for profiler and compare (#19)
 
