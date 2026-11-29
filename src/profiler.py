@@ -27,6 +27,7 @@ KOLOM_LAPORAN: list[str] = [
 ]
 
 _KOLOM_STATISTIK: tuple[str, ...] = ("mean", "median", "std", "min", "max")
+METODE_OUTLIER: tuple[str, ...] = ("iqr", "zscore")
 
 
 def _validasi_dataframe(df: object) -> None:
@@ -233,3 +234,113 @@ def count_inf(df: pd.DataFrame) -> dict[str, int]:
             hasil[nama] = hasil.get(nama, 0) + jumlah
 
     return hasil
+
+
+def detect_outliers(
+    df: pd.DataFrame,
+    col: str,
+    method: str = "iqr",
+    threshold: float = 1.5,
+) -> tuple[pd.Series, float, float]:
+    """Mendeteksi outlier pada satu kolom numerik dengan metode IQR atau z-score (F3).
+
+    Aturan deteksi & edge case:
+    - Batas ``lower`` dan ``upper`` dihitung hanya dari nilai *finite* (tanpa
+      ``±inf``), selaras dengan ``profile_columns`` dan ``src/cleaner.py``.
+    - Nilai di luar batas secara ketat (``x < lower`` atau ``x > upper``) serta
+      seluruh nilai ``+inf`` / ``-inf`` ditandai ``True`` pada ``mask``. Nilai
+      pada batas dan nilai kosong (``NaN``/``<NA>``) ditandai ``False``.
+    - Untuk kolom konstan (``std == 0``) atau hanya memiliki 1 nilai *finite*
+      pada metode ``"zscore"``, dikembalikan ``lower = upper = mean`` tanpa
+      error pembagian nol. Jika tidak ada nilai *finite* sama sekali (0 baris,
+      semua ``NaN``, atau semua ``±inf``), batas dikembalikan ``(nan, nan)``.
+
+    Args:
+        df: DataFrame sumber. Tidak dimodifikasi.
+        col: Nama kolom numerik yang diperiksa.
+        method: Metode deteksi, ``"iqr"`` atau ``"zscore"``.
+        threshold: Faktor ambang positif terhingga (umumnya ``1.5`` untuk IQR
+            dan ``3.0`` untuk z-score).
+
+    Returns:
+        Tuple ``(mask_bool, lower, upper)`` dengan ``mask_bool`` berupa
+        ``pd.Series[bool]`` berindeks sama dengan ``df.index``.
+
+    Raises:
+        KeyError: Jika ``col`` tidak ditemukan di ``df``.
+        ValueError: Jika ``df`` bukan DataFrame, ``col`` duplikat/non-numerik,
+            ``method`` bukan ``"iqr"``/``"zscore"``, atau ``threshold`` bukan
+            angka positif yang terhingga.
+    """
+    _validasi_dataframe(df)
+    if col not in df.columns:
+        raise KeyError(f"Kolom '{col}' tidak ditemukan di data.")
+    if method not in METODE_OUTLIER:
+        raise ValueError(
+            f"Metode '{method}' tidak dikenal, pilih salah satu: "
+            + ", ".join(METODE_OUTLIER)
+            + "."
+        )
+    if (
+        isinstance(threshold, bool)
+        or not isinstance(threshold, (int, float, np.number))
+        or not math.isfinite(float(threshold))
+        or float(threshold) <= 0
+    ):
+        raise ValueError(
+            "Ambang (threshold) harus berupa angka positif yang terhingga."
+        )
+
+    seri = df[col]
+    if isinstance(seri, pd.DataFrame):
+        raise ValueError(f"Nama kolom '{col}' duplikat di DataFrame.")
+    if not _adalah_numerik_riil(seri):
+        raise ValueError(
+            f"Kolom '{col}' bukan numerik, deteksi outlier tidak dapat dilakukan."
+        )
+
+    ambang = float(threshold)
+    sebagai_float = seri.astype("float64")
+    is_inf = pd.Series(
+        np.isinf(sebagai_float.to_numpy(dtype="float64")),
+        index=df.index,
+        dtype=bool,
+    )
+    terhingga = sebagai_float.mask(is_inf, np.nan)
+    nilai_valid = terhingga.dropna()
+
+    if nilai_valid.empty:
+        mask = is_inf.copy()
+        mask.name = col
+        return mask, float("nan"), float("nan")
+
+    with np.errstate(over="ignore", invalid="ignore"):
+        if method == "iqr":
+            q1 = float(nilai_valid.quantile(0.25))
+            q3 = float(nilai_valid.quantile(0.75))
+            iqr = q3 - q1
+            lower = q1 - ambang * iqr
+            upper = q3 + ambang * iqr
+        else:
+            rata = float(nilai_valid.mean())
+            std = 0.0 if len(nilai_valid) == 1 else float(nilai_valid.std(ddof=1))
+            if not (math.isfinite(rata) and math.isfinite(std)):
+                mask = is_inf.copy()
+                mask.name = col
+                return mask, float("nan"), float("nan")
+            if std == 0.0:
+                lower = rata
+                upper = rata
+            else:
+                lower = rata - ambang * std
+                upper = rata + ambang * std
+
+    if not (math.isfinite(lower) and math.isfinite(upper)):
+        mask = is_inf.copy()
+        mask.name = col
+        return mask, float("nan"), float("nan")
+
+    di_luar = ((terhingga < lower) | (terhingga > upper)).fillna(False).astype(bool)
+    mask = (di_luar | is_inf).astype(bool)
+    mask.name = col
+    return mask, float(lower), float(upper)

@@ -23,6 +23,9 @@
 | 18 | 29 Nov 2026 | Naufal | Gemini 4 Neon | Review objectives/I-O & buat unit test `tests/test_conftest.py` (normal, edge, failed, isolasi) | [lihat #18](#entri-18) | 12 tes di `tests/test_conftest.py` lulus; total `pytest` 101/101 lulus | Berhasil | Commit `tests/conftest.py` & `tests/test_conftest.py`, buka PR `#16` |
 | 19 | 29 Nov 2026 | Naufal | Gemini 4 Carbon | Review arsitektur & audit potensi bug rencana #12 sebelum coding | [lihat #19](#entri-19) | Menemukan 5 isu teknis (`pd.NA`, `ArrowInvalid` header campuran, kolom kembar, `±inf`/`bool`, dtype); keputusan `count_inf` terpisah | Berhasil | Terapkan seluruh mitigasi saat implementasi `#12` |
 | 20 | 29 Nov 2026 | Naufal | Gemini 4 Neon | Implementasi `src/profiler.py` (#12), unit test, & perbaikan hasil adversarial audit | [lihat #20](#entri-20) | `profile_columns`, `count_duplicates`, `count_inf` + 21 tes (`127/127` total lulus); diperbaiki overflow `1e308` & fallback unhashable | Berhasil | Commit kode, isi hash di log, buka PR `#12` |
+| 21 | 29 Nov 2026 | Naufal | Gemini 4 Carbon | Audit spesifikasi & tradeoff desain `detect_outliers` (#13) sebelum coding | [lihat #21](#entri-21) | Menemukan 5 penajaman desain (`±inf`, validasi `threshold`, `n_finite==1`, kolom kembar, overflow) + bug silang `Int64` di `cleaner.py` | Berhasil | Lanjut implementasi `detect_outliers` sesuai hasil audit |
+| 22 | 29 Nov 2026 | Naufal | Gemini 4 Neon | Implementasi `detect_outliers` (#13) di `src/profiler.py` + 11 unit test | [lihat #22](#entri-22) | `detect_outliers` (IQR & z-score) + 11 tes baru; 1 tes konstruksi `Int64` diperbaiki (`pd.array`); 32 tes profiler (`138/138` total lulus) | Berhasil | Commit `PROMPT_LOG.md`, push & buka PR `#13` |
+| 23 | 29 Nov 2026 | Berwyn | Claude | Review PR #45 (`detect_outliers`) dan perbaiki `handle_outliers` cap pada kolom `Int64` | [lihat #23](#entri-23) | Review + bukti uji gabungan; bug cap `Int64` diperbaiki (cast `Float64` bila batas pecahan) + 3 tes; 141 passed | Berhasil | PR `fix/berwyn-cleaner-int64-cap` (terkait #19) |
 
 ## Detail
 
@@ -847,4 +850,61 @@
 - **Tindak lanjut:** commit `src/profiler.py` & `tests/test_profiler.py`, tautkan hash commit, push ke `feat/naufal-profile-columns`, lalu buka PR `Closes #12` (reviewer: Berwyn).
 - **Commit terkait:** `d4bad98` feat: add per-column data quality report and duplicate counter
 
+### Entri 21
+- **Tanggal:** 29 Nov 2026, 12.59 WIB
+- **Anggota:** Naufal
+- **Alat LLM:** Gemini 4 Carbon
+- **Teknik:** Chain of thought, Self-review, Context setting
+- **Tujuan prompt:** Mengaudit spesifikasi Issue #13 (`detect_outliers` IQR & z-score) beserta tradeoff-nya terhadap `SPEC.md`, `app.py`, dan `src/cleaner.py` sebelum menulis kode
+- **Prompt lengkap:**
+  ```
+  ayo lanjut task #13. audit spesifikasinya dulu. tell me apakah sudah aman atau ada concern. GO
+  (dilanjutkan: "apa tradeoffsnya? dari masing2 solusi yang kamu propose.")
+  ```
+- **Ringkasan respons:** LLM menguji interaksi dengan `app.py` (`st.number_input`) dan `src/cleaner.py` (`handle_outliers`) lalu mengidentifikasi 5 penajaman desain beserta tradeoff-nya: (1) batas dihitung dari nilai *finite* tetapi `±inf` tetap ditandai `True` pada `mask` (selaras catatan PR #12), (2) tolak `bool`/`NaN`/`inf` pada `threshold`, (3) `n_finite == 1` pada z-score mengembalikan `(mean, mean)` agar selaras dengan IQR & aman untuk `st.number_input`, (4) tolak nama kolom kembar dan tipe non-numerik/`bool`/`complex`, (5) bebas `RuntimeWarning` pada overflow `±1e308`.
+- **Hasil:** Berhasil
+- **Analisis error (jika ada):** tidak ada error pada audit; ditemukan 1 bug silang pada `src/cleaner.py`: `handle_outliers(..., "cap")` pada kolom `Int64` nullable dengan batas pecahan melempar `TypeError` (dicatat untuk Issue #19).
+- **Modifikasi manual:** peninjauan dan persetujuan tradeoff tiap solusi sebelum masuk tahap implementasi.
+- **Tindak lanjut:** implementasikan `detect_outliers` dan unit test-nya di Entri 22.
+- **Commit terkait:** *(audit pra-implementasi; kode di Entri 22)*
 
+### Entri 22
+- **Tanggal:** 29 Nov 2026, 13.19 WIB
+- **Anggota:** Naufal
+- **Alat LLM:** Gemini 4 Neon
+- **Teknik:** Constraint prompting, Context setting, Iterative refinement
+- **Tujuan prompt:** Mengimplementasikan `detect_outliers` (#13) di `src/profiler.py` dan 11 unit test di `tests/test_profiler.py` sesuai hasil audit Entri 21
+- **Prompt lengkap:**
+  ```
+  LGTM. implement. jangan lupa juga jelaskan nanti di PR Message/comment/summary
+  ```
+- **Ringkasan respons:** LLM menambahkan `METODE_OUTLIER` dan `detect_outliers` ke `src/profiler.py` serta 11 unit test baru di `tests/test_profiler.py` (IQR, z-score `n=10` & `n=20`, batas inklusif, konstan/`NaN`/0-baris, indeks non-default + `Int64`, `±inf`, overflow `±1e308`, validasi error, kemurnian input, dan kompatibilitas `cleaner.handle_outliers`). Setelah perbaikan 1 tes konstruksi `Int64`, 32/32 tes profiler dan 138/138 total `pytest` lulus.
+- **Hasil:** Berhasil
+- **Analisis error (jika ada):** pada percobaan pertama, `test_detect_outliers_indeks_non_default_nan_dan_nullable_int` gagal karena `pd.Series([...], dtype="Int64")` di dalam `pd.DataFrame(..., index=[10..100])` menghasilkan `<NA>` akibat ketidakcocokan indeks konstruksi; diperbaiki menggunakan `pd.array(..., dtype="Int64")`.
+- **Modifikasi manual:** verifikasi manual 5 contoh input–output sintetis (IQR `n=10`, z-score `n=10` vs `n=20`, `±inf`+`NaN`, dan konstan `std=0`).
+- **Tindak lanjut:** commit `PROMPT_LOG.md`, push `feat/naufal-detect-outliers`, buka PR `Closes #13` (reviewer: Berwyn), lalu lanjut Issue #14 (`src/compare.py`).
+- **Commit terkait:** `e16325e` feat: add iqr and z-score outlier detection
+
+### Entri 23
+- **Tanggal:** 29 Nov 2026
+- **Anggota:** Berwyn Izzut Taghyir
+- **Alat LLM:** Claude (Claude Code, model Opus 5.5)
+- **Teknik:** Context setting, Self-review (uji silang dengan modul lain sebelum menyetujui PR)
+- **Tujuan prompt:** mereview PR #45 (`detect_outliers`, Issue #13) dan memperbaiki bug `handle_outliers` mode `cap` pada kolom `Int64` yang ditemukan Naufal lewat uji silang
+- **Prompt lengkap:** dua prompt berurutan dalam satu sesi. Prompt kedua menjawab pertanyaan LLM di akhir review.
+  ```
+  [1] review #13
+
+  [2] Ya, keduanya
+      (menjawab pertanyaan LLM: "Approve PR #45, lalu saya perbaiki bug cap Int64 di cleaner.py?")
+  ```
+- **Ringkasan respons:**
+  - **Review:** LLM mengenali #13 sebagai issue, lalu mereview PR #45 yang mengerjakannya. Pengujian dilakukan pada hasil merge PR dengan `main`: 138 passed. Aturan ±inf sesuai kesepakatan (batas dari nilai finite, inf tetap ditandai outlier), dan batasnya dipakai langsung oleh `cleaner.handle_outliers`. LLM mereproduksi temuan Naufal: `cap` pada kolom `Int64` dengan batas `(-0.5, 7.5)` melempar `TypeError: Invalid value '7.5' for dtype 'Int64'`. LLM juga mencatat bahwa z-score dengan ambang 3 tidak pernah mendeteksi outlier untuk n ≤ 10, dan bahwa PR #41 ter-merge tanpa perbaikan bug batas 0/0.
+  - **Perbaikan:** LLM mengirim Approve ke PR #45, lalu membuat branch `fix/berwyn-cleaner-int64-cap` dari `main`. Pada `cap`, kolom integer nullable diubah ke `Float64` sebelum `clip` bila salah satu batas pecahan; bila batas bulat, dtype `Int64` dipertahankan. LLM menambahkan 3 tes (batas pecahan, batas bulat, alur `convert_type(int)` → `cap`). Hasil `python -m pytest`: 141 passed tanpa warning.
+- **Hasil:** Berhasil
+- **Analisis error (jika ada):**
+  1. Penyebab bug: `Series.clip` pada dtype `Int64` tidak bisa menyimpan nilai pecahan, sedangkan batas IQR/z-score hampir selalu pecahan. Kolom `Int64` justru keluaran `convert_type(target="int")`, sehingga alur konversi lalu cap selalu gagal. Tes lama tidak menangkapnya karena hanya memakai kolom `float64`.
+  2. Saat menjalankan tes, LLM tidak sengaja ikut menjalankan `git stash`, sehingga perubahan sempat tersimpan ke stash. LLM menyadarinya dari notifikasi perubahan file, lalu mengembalikannya dengan `git stash pop` dan menjalankan ulang tes. Pelajaran: jangan menggabungkan perintah yang mengubah state git ke dalam perintah pengujian.
+- **Modifikasi manual:** tidak ada
+- **Tindak lanjut:** PR `fix/berwyn-cleaner-int64-cap` ke `main` (terkait #19, reviewer Naufal); ingatkan Marshaniswah memakai `detect_outliers` asli di integrasi tahap 2 (#17) agar bug batas 0/0 dari PR #41 hilang
+- **Commit terkait:** 5c28f43 (HEAD -> fix/berwyn-cleaner-int64-cap) fix: cast Int64 to Float64 before capping with fractional bounds
