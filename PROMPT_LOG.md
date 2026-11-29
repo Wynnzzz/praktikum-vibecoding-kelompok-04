@@ -778,7 +778,7 @@
 - **Analisis error (jika ada):** tidak ada error.
 - **Modifikasi manual:** belum ada; dilanjutkan ke pembuatan unit test khusus `conftest.py` pada Entri 18 sebelum commit.
 - **Tindak lanjut:** review objectives serta buat unit test normal, edge, dan negative case untuk `tests/conftest.py`.
-- **Commit terkait:** *(digabung dengan Entri 18 di branch `test/naufal-conftest`)*
+- **Commit terkait:** `fe8460a` test: add shared dirty dataframe fixtures and verification tests
 
 ### Entri 18
 - **Tanggal:** 29 Nov 2026, 10.12 WIB
@@ -800,6 +800,6 @@
 - **Analisis error (jika ada):** tidak ada error.
 - **Modifikasi manual:** peninjauan cakupan test case (normal, edge, failed/guard, isolasi) sebelum commit.
 - **Tindak lanjut:** commit `tests/conftest.py`, `tests/test_conftest.py`, dan `PROMPT_LOG.md`, push ke `test/naufal-conftest`, lalu buka PR `Closes #16`.
-- **Commit terkait:** *(isi hash commit setelah commit di `test/naufal-conftest`)*
+- **Commit terkait:** `fe8460a` test: add shared dirty dataframe fixtures and verification tests
 
 
