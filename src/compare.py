@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import math
 
+import numpy as np
 import pandas as pd
 from pandas.api.types import is_bool_dtype, is_numeric_dtype
 
@@ -70,6 +71,11 @@ def _validasi_laporan(laporan: object, nama: str) -> None:
     _validasi_dataframe(laporan, nama)
     assert isinstance(laporan, pd.DataFrame)
 
+    if laporan.columns.duplicated().any():
+        raise ValueError(
+            f"Laporan '{nama}' memiliki nama kolom skema yang duplikat."
+        )
+
     kurang = [col for col in KOLOM_LAPORAN if col not in laporan.columns]
     if kurang:
         raise ValueError(
@@ -78,11 +84,26 @@ def _validasi_laporan(laporan: object, nama: str) -> None:
         )
 
     if len(laporan) > 0:
+        if laporan["kolom"].isna().any() or laporan["dtype"].isna().any():
+            raise ValueError(
+                f"Kolom 'kolom' dan 'dtype' pada laporan '{nama}' tidak boleh kosong."
+            )
         for col in _KOLOM_METRIK_NUMERIK:
             seri = laporan[col]
             if not is_numeric_dtype(seri) or is_bool_dtype(seri):
                 raise ValueError(
                     f"Kolom metrik '{col}' pada laporan '{nama}' harus bertipe numerik."
+                )
+        for col in ("n_missing", "n_unique"):
+            vals = laporan[col].astype("float64")
+            if (
+                vals.isna().any()
+                or np.isinf(vals).any()
+                or (vals < 0).any()
+                or ((vals % 1) != 0).any()
+            ):
+                raise ValueError(
+                    f"Kolom '{col}' pada laporan '{nama}' harus berisi bilangan bulat non-negatif."
                 )
 
 
@@ -93,10 +114,10 @@ def _sama_skalar(a: object, b: object) -> bool:
     if pd.isna(a) or pd.isna(b):
         return False
     if (
-        not isinstance(a, bool)
-        and not isinstance(b, bool)
-        and isinstance(a, (int, float))
-        and isinstance(b, (int, float))
+        not isinstance(a, (bool, np.bool_))
+        and not isinstance(b, (bool, np.bool_))
+        and isinstance(a, (int, float, np.number))
+        and isinstance(b, (int, float, np.number))
     ):
         return math.isclose(float(a), float(b), rel_tol=1e-9, abs_tol=1e-12)
     return a == b
@@ -202,6 +223,8 @@ def compare_reports(before: pd.DataFrame, after: pd.DataFrame) -> pd.DataFrame:
     n_uniq_a = gabung["n_unique_sesudah"].round().astype("Int64")
     mean_b = gabung["mean_sebelum"].astype("float64")
     mean_a = gabung["mean_sesudah"].astype("float64")
+    with np.errstate(over="ignore", invalid="ignore"):
+        selisih_mean = (mean_a - mean_b).replace([np.inf, -np.inf], np.nan)
 
     hasil = pd.DataFrame(
         {
@@ -219,7 +242,7 @@ def compare_reports(before: pd.DataFrame, after: pd.DataFrame) -> pd.DataFrame:
             "selisih_unique": (n_uniq_a - n_uniq_b).astype("Int64"),
             "mean_sebelum": mean_b,
             "mean_sesudah": mean_a,
-            "selisih_mean": mean_a - mean_b,
+            "selisih_mean": selisih_mean,
             "status": pd.Series(status_list, dtype="str"),
         },
         columns=KOLOM_PERBANDINGAN,

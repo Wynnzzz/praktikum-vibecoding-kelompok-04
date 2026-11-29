@@ -160,6 +160,32 @@ def test_compare_reports_hanya_std_berubah_dan_urutan_kolom_ditukar() -> None:
     assert hasil.loc[1, "status"] == "tidak berubah"
 
 
+def test_compare_reports_efek_drop_baris_pada_pct_missing_kolom_lain(
+    df_kotor_kecil: pd.DataFrame,
+) -> None:
+    # Menghapus 2 baris kosong di 'umur' mengubah total baris 10 -> 8,
+    # sehingga 'kota' (2 kosong) naik dari 20.0% menjadi 25.0% meski selisih_missing == 0.
+    sebelum = profile_columns(df_kotor_kecil)
+    df_drop = impute(df_kotor_kecil, "umur", "drop")
+    sesudah = profile_columns(df_drop)
+
+    hasil = compare_reports(sebelum, sesudah).set_index("kolom")
+    kota = hasil.loc["kota"]
+    assert int(kota["selisih_missing"]) == 0
+    assert float(kota["pct_missing_sebelum"]) == pytest.approx(20.0)
+    assert float(kota["pct_missing_sesudah"]) == pytest.approx(25.0)
+    assert float(kota["selisih_pct_missing"]) == pytest.approx(5.0)
+    assert kota["status"] == "berubah"
+
+
+def test_compare_reports_overflow_selisih_mean_jadi_nan() -> None:
+    rep_lo = profile_columns(pd.DataFrame({"a": [-1e308]}))
+    rep_hi = profile_columns(pd.DataFrame({"a": [1e308]}))
+    hasil = compare_reports(rep_lo, rep_hi)
+    assert pd.isna(hasil.loc[0, "selisih_mean"])
+    assert hasil.loc[0, "status"] == "berubah"
+
+
 # =============================================================================
 # 3. NORMAL & EDGE CASES — compare_summary
 # =============================================================================
@@ -185,6 +211,20 @@ def test_compare_summary_setelah_drop_duplicates_dan_impute(
 
     assert int(by_m.loc["Total nilai kosong", "selisih"]) < 0
     assert pa.Table.from_pandas(ringkasan).num_rows == 4
+
+
+def test_compare_summary_semua_baris_terhapus_nol_baris(
+    df_semua_nan: pd.DataFrame,
+) -> None:
+    df_kosong = impute(df_semua_nan, "kosong", "drop")
+    ringkasan = compare_summary(df_semua_nan, df_kosong).set_index("metrik")
+    assert int(ringkasan.loc["Jumlah baris", "sebelum"]) == 4
+    assert int(ringkasan.loc["Jumlah baris", "sesudah"]) == 0
+    assert int(ringkasan.loc["Jumlah baris", "selisih"]) == -4
+    assert int(ringkasan.loc["Total nilai kosong", "sesudah"]) == 0
+
+    ringkasan_0 = compare_summary(df_kosong, df_kosong).set_index("metrik")
+    assert (ringkasan_0["selisih"] == 0).all()
 
 
 # =============================================================================
@@ -226,6 +266,25 @@ def test_compare_reports_skema_tidak_sesuai_memicu_valueerror(
     rusak["n_missing"] = ["dua"] * len(rusak)
     with pytest.raises(ValueError, match="numerik"):
         compare_reports(rusak, laporan)
+
+    # Nama kolom skema laporan duplikat
+    dup_skema = pd.concat([laporan, pd.DataFrame({"kolom": ["z"] * len(laporan)})], axis=1)
+    with pytest.raises(ValueError, match="duplikat"):
+        compare_reports(dup_skema, laporan)
+
+    # Nilai None pada kolom 'kolom'
+    kolom_kosong = laporan.copy()
+    kolom_kosong.loc[0, "kolom"] = None
+    with pytest.raises(ValueError, match="kosong"):
+        compare_reports(kolom_kosong, laporan)
+
+    # n_missing berisi inf, negatif, pecahan, atau NaN -> wajib ValueError (bukan OverflowError)
+    for bad_val in (np.inf, -1.0, 1.5, np.nan):
+        bad_rep = laporan.copy()
+        bad_rep["n_missing"] = bad_rep["n_missing"].astype("float64")
+        bad_rep.loc[0, "n_missing"] = bad_val
+        with pytest.raises(ValueError, match="bilangan bulat"):
+            compare_reports(bad_rep, laporan)
 
 
 # =============================================================================
