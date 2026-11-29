@@ -23,6 +23,8 @@
 | 18 | 29 Nov 2026 | Naufal | Gemini 4 Neon | Review objectives/I-O & buat unit test `tests/test_conftest.py` (normal, edge, failed, isolasi) | [lihat #18](#entri-18) | 12 tes di `tests/test_conftest.py` lulus; total `pytest` 101/101 lulus | Berhasil | Commit `tests/conftest.py` & `tests/test_conftest.py`, buka PR `#16` |
 | 19 | 29 Nov 2026 | Naufal | Gemini 4 Carbon | Review arsitektur & audit potensi bug rencana #12 sebelum coding | [lihat #19](#entri-19) | Menemukan 5 isu teknis (`pd.NA`, `ArrowInvalid` header campuran, kolom kembar, `±inf`/`bool`, dtype); keputusan `count_inf` terpisah | Berhasil | Terapkan seluruh mitigasi saat implementasi `#12` |
 | 20 | 29 Nov 2026 | Naufal | Gemini 4 Neon | Implementasi `src/profiler.py` (#12), unit test, & perbaikan hasil adversarial audit | [lihat #20](#entri-20) | `profile_columns`, `count_duplicates`, `count_inf` + 21 tes (`127/127` total lulus); diperbaiki overflow `1e308` & fallback unhashable | Berhasil | Commit kode, isi hash di log, buka PR `#12` |
+| 21 | 29 Nov 2026 | Naufal | Gemini 4 Carbon | Audit spesifikasi & tradeoff desain `detect_outliers` (#13) sebelum coding | [lihat #21](#entri-21) | Menemukan 5 penajaman desain (`±inf`, validasi `threshold`, `n_finite==1`, kolom kembar, overflow) + bug silang `Int64` di `cleaner.py` | Berhasil | Lanjut implementasi `detect_outliers` sesuai hasil audit |
+| 22 | 29 Nov 2026 | Naufal | Gemini 4 Neon | Implementasi `detect_outliers` (#13) di `src/profiler.py` + 11 unit test | [lihat #22](#entri-22) | `detect_outliers` (IQR & z-score) + 11 tes baru; 1 tes konstruksi `Int64` diperbaiki (`pd.array`); 32 tes profiler (`138/138` total lulus) | Berhasil | Commit `PROMPT_LOG.md`, push & buka PR `#13` |
 
 ## Detail
 
@@ -846,5 +848,40 @@
 - **Modifikasi manual:** peninjauan hasil ekspor CSV *before/after* (termasuk dataset 50.000 baris seed `42`) dan penyelarasan penanganan `±inf` dengan update `src/cleaner.py` dari `main`.
 - **Tindak lanjut:** commit `src/profiler.py` & `tests/test_profiler.py`, tautkan hash commit, push ke `feat/naufal-profile-columns`, lalu buka PR `Closes #12` (reviewer: Berwyn).
 - **Commit terkait:** `d4bad98` feat: add per-column data quality report and duplicate counter
+
+### Entri 21
+- **Tanggal:** 29 Nov 2026, 12.59 WIB
+- **Anggota:** Naufal
+- **Alat LLM:** Gemini 4 Carbon
+- **Teknik:** Chain of thought, Self-review, Context setting
+- **Tujuan prompt:** Mengaudit spesifikasi Issue #13 (`detect_outliers` IQR & z-score) beserta tradeoff-nya terhadap `SPEC.md`, `app.py`, dan `src/cleaner.py` sebelum menulis kode
+- **Prompt lengkap:**
+  ```
+  ayo lanjut task #13. audit spesifikasinya dulu. tell me apakah sudah aman atau ada concern. GO
+  (dilanjutkan: "apa tradeoffsnya? dari masing2 solusi yang kamu propose.")
+  ```
+- **Ringkasan respons:** LLM menguji interaksi dengan `app.py` (`st.number_input`) dan `src/cleaner.py` (`handle_outliers`) lalu mengidentifikasi 5 penajaman desain beserta tradeoff-nya: (1) batas dihitung dari nilai *finite* tetapi `±inf` tetap ditandai `True` pada `mask` (selaras catatan PR #12), (2) tolak `bool`/`NaN`/`inf` pada `threshold`, (3) `n_finite == 1` pada z-score mengembalikan `(mean, mean)` agar selaras dengan IQR & aman untuk `st.number_input`, (4) tolak nama kolom kembar dan tipe non-numerik/`bool`/`complex`, (5) bebas `RuntimeWarning` pada overflow `±1e308`.
+- **Hasil:** Berhasil
+- **Analisis error (jika ada):** tidak ada error pada audit; ditemukan 1 bug silang pada `src/cleaner.py`: `handle_outliers(..., "cap")` pada kolom `Int64` nullable dengan batas pecahan melempar `TypeError` (dicatat untuk Issue #19).
+- **Modifikasi manual:** peninjauan dan persetujuan tradeoff tiap solusi sebelum masuk tahap implementasi.
+- **Tindak lanjut:** implementasikan `detect_outliers` dan unit test-nya di Entri 22.
+- **Commit terkait:** *(audit pra-implementasi; kode di Entri 22)*
+
+### Entri 22
+- **Tanggal:** 29 Nov 2026, 13.19 WIB
+- **Anggota:** Naufal
+- **Alat LLM:** Gemini 4 Neon
+- **Teknik:** Constraint prompting, Context setting, Iterative refinement
+- **Tujuan prompt:** Mengimplementasikan `detect_outliers` (#13) di `src/profiler.py` dan 11 unit test di `tests/test_profiler.py` sesuai hasil audit Entri 21
+- **Prompt lengkap:**
+  ```
+  LGTM. implement. jangan lupa juga jelaskan nanti di PR Message/comment/summary
+  ```
+- **Ringkasan respons:** LLM menambahkan `METODE_OUTLIER` dan `detect_outliers` ke `src/profiler.py` serta 11 unit test baru di `tests/test_profiler.py` (IQR, z-score `n=10` & `n=20`, batas inklusif, konstan/`NaN`/0-baris, indeks non-default + `Int64`, `±inf`, overflow `±1e308`, validasi error, kemurnian input, dan kompatibilitas `cleaner.handle_outliers`). Setelah perbaikan 1 tes konstruksi `Int64`, 32/32 tes profiler dan 138/138 total `pytest` lulus.
+- **Hasil:** Berhasil
+- **Analisis error (jika ada):** pada percobaan pertama, `test_detect_outliers_indeks_non_default_nan_dan_nullable_int` gagal karena `pd.Series([...], dtype="Int64")` di dalam `pd.DataFrame(..., index=[10..100])` menghasilkan `<NA>` akibat ketidakcocokan indeks konstruksi; diperbaiki menggunakan `pd.array(..., dtype="Int64")`.
+- **Modifikasi manual:** verifikasi manual 5 contoh input–output sintetis (IQR `n=10`, z-score `n=10` vs `n=20`, `±inf`+`NaN`, dan konstan `std=0`).
+- **Tindak lanjut:** commit `PROMPT_LOG.md`, push `feat/naufal-detect-outliers`, buka PR `Closes #13` (reviewer: Berwyn), lalu lanjut Issue #14 (`src/compare.py`).
+- **Commit terkait:** `e16325e` feat: add iqr and z-score outlier detection
 
 
