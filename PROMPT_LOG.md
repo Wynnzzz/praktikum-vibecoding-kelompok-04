@@ -907,4 +907,4 @@
   2. Saat menjalankan tes, LLM tidak sengaja ikut menjalankan `git stash`, sehingga perubahan sempat tersimpan ke stash. LLM menyadarinya dari notifikasi perubahan file, lalu mengembalikannya dengan `git stash pop` dan menjalankan ulang tes. Pelajaran: jangan menggabungkan perintah yang mengubah state git ke dalam perintah pengujian.
 - **Modifikasi manual:** tidak ada
 - **Tindak lanjut:** PR `fix/berwyn-cleaner-int64-cap` ke `main` (terkait #19, reviewer Naufal); ingatkan Marshaniswah memakai `detect_outliers` asli di integrasi tahap 2 (#17) agar bug batas 0/0 dari PR #41 hilang
-- **Commit terkait:** (isi setelah commit)
+- **Commit terkait:** 5c28f43 (HEAD -> fix/berwyn-cleaner-int64-cap) fix: cast Int64 to Float64 before capping with fractional bounds
