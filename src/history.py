@@ -164,7 +164,11 @@ class History:
         argumen = dict(params)
 
         if step.action in AKSI_WAJIB_KOLOM:
-            if not isinstance(step.column, str) or not step.column:
+            if (
+                step.column is None
+                or isinstance(step.column, list)
+                or (isinstance(step.column, str) and not step.column)
+            ):
                 raise ValueError(
                     f"Aksi '{step.action}' memerlukan satu nama kolom target."
                 )

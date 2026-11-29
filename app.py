@@ -31,10 +31,10 @@ PREVIEW_DIFF_ROWS = 20
 # =============================================================================
 
 
-def _kolom_numerik_riil(df: pd.DataFrame) -> list[str]:
-    """Mengembalikan nama kolom numerik riil (bukan bool/complex/duplikat)."""
+def _kolom_numerik_riil(df: pd.DataFrame) -> list[Any]:
+    """Mengembalikan nama kolom numerik riil (bukan bool/complex/duplikat) sesuai tipe aslinya."""
     duplikat_nama = set(df.columns[df.columns.duplicated()].tolist())
-    hasil: list[str] = []
+    hasil: list[Any] = []
     for idx, col in enumerate(df.columns):
         if col in duplikat_nama:
             continue
@@ -44,8 +44,36 @@ def _kolom_numerik_riil(df: pd.DataFrame) -> list[str]:
             and not is_bool_dtype(seri)
             and not is_complex_dtype(seri)
         ):
-            hasil.append(str(col) if not isinstance(col, str) else col)
+            hasil.append(col)
     return hasil
+
+
+def _format_error(err: Exception) -> str:
+    """Memformat pesan exception agar KeyError tidak berapit tanda kutip ganda."""
+    if isinstance(err, KeyError) and err.args:
+        return str(err.args[0])
+    return str(err)
+
+
+def _catatan_zscore_data_kecil(
+    df: pd.DataFrame, col: Any, method: str, threshold: float
+) -> str | None:
+    """Mengembalikan saran memakai IQR bila z-score mustahil melampaui ambang pada data kecil."""
+    if method != "zscore" or col not in df.columns:
+        return None
+    seri = df[col]
+    if isinstance(seri, pd.DataFrame):
+        return None
+    n_finite = int(seri.astype("float64").map(math.isfinite).sum())
+    if n_finite >= 2:
+        z_maks = (n_finite - 1) / math.sqrt(n_finite)
+        if z_maks <= threshold:
+            return (
+                f"Catatan: dengan {n_finite} nilai terhingga, |z| maksimum secara "
+                f"matematis adalah {z_maks:.2f} (≤ ambang {threshold:g}), sehingga "
+                "z-score tidak dapat mendeteksi outlier. Pertimbangkan metode IQR."
+            )
+    return None
 
 
 @st.cache_data(show_spinner=False)
@@ -267,7 +295,7 @@ def main() -> None:
                     df_current, kolom_out, method=metode_out, threshold=float(ambang_out)
                 )
             except (ValueError, KeyError) as err:
-                st.error(str(err))
+                st.error(_format_error(err))
             else:
                 n_out = int(mask.sum())
                 if math.isfinite(lower) and math.isfinite(upper):
@@ -280,6 +308,11 @@ def main() -> None:
                         f"Terdeteksi **{n_out:,}** outlier | "
                         "Batas tidak terdefinisi (tidak ada nilai terhingga pada kolom ini)."
                     )
+                catatan_z = _catatan_zscore_data_kecil(
+                    df_current, kolom_out, metode_out, float(ambang_out)
+                )
+                if catatan_z:
+                    st.caption(catatan_z)
                 if n_out > 0:
                     st.caption(
                         f"Pratinjau maksimal {PREVIEW_DIFF_ROWS} baris outlier yang terdeteksi:"
@@ -356,7 +389,7 @@ def main() -> None:
                     threshold=float(ambang_aksi),
                 )
             except (ValueError, KeyError) as err:
-                st.error(str(err))
+                st.error(_format_error(err))
                 aksi_siap = False
             else:
                 if not (math.isfinite(lower_aksi) and math.isfinite(upper_aksi)):
@@ -390,6 +423,11 @@ def main() -> None:
                         f"Terdeteksi {int(mask_aksi.sum()):,} outlier ({metode_aksi}). "
                         "Nilai batas dihitung otomatis dan dapat disesuaikan bila diperlukan."
                     )
+                    catatan_z_aksi = _catatan_zscore_data_kecil(
+                        df_current, kolom_pilihan, metode_aksi, float(ambang_aksi)
+                    )
+                    if catatan_z_aksi:
+                        st.caption(catatan_z_aksi)
     elif aksi == "standardize_text":
         kolom_pilihan = st.selectbox(
             "Kolom teks", options=df_current.columns.tolist(), key="aksi_text_col"
@@ -416,7 +454,9 @@ def main() -> None:
         try:
             df_sesudah = st.session_state["history"].apply(df_current, step)
         except (ValueError, KeyError, TypeError, NotImplementedError) as err:
-            st.error(str(err))
+            st.session_state["last_info"] = None
+            st.session_state["last_warning"] = None
+            st.error(_format_error(err))
         else:
             pesan = (
                 f"Aksi '{aksi}' berhasil diterapkan "
