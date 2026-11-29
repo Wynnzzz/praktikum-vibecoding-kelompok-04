@@ -33,6 +33,8 @@
 | 27 | 29 Nov 2026 | Berwyn | Claude | Self-review `src/cleaner.py`: mutasi input, NaN/tipe campuran, kontrak SPEC, kasus belum dites | [lihat #27](#entri-27) | Tabel 13 temuan (1 tinggi, 4 sedang, 8 rendah), semua dibuktikan dengan menjalankan kode; tidak ada fungsi yang mengubah input | Berhasil | Perbaiki temuan tinggi–sedang (Entri 28) |
 | 28 | 29 Nov 2026 | Berwyn | Claude | Memperbaiki temuan self-review berisiko tinggi–sedang di `cleaner.py` | [lihat #28](#entri-28) | 4 perbaikan (`impute` Int64/boolean, `convert_type` int besar & datetime numerik) + 12 tes; 171 passed | Berhasil | PR `fix/berwyn-cleaner-self-review` |
 | 29 | 29 Nov 2026 | Berwyn | Claude | Skrip pembuat 4 file uji untuk uji silang `loader.py` (#19) | [lihat #29](#entri-29) | `scripts/buat_file_uji.py` + hasil muat 4 file: 3 lulus, 1 lulus dengan catatan (multi-sheet) | Berhasil | Hasil dicatat di komentar #19; saran info multi-sheet untuk #17 |
+| 30 | 29 Nov 2026 | Marshaniswah | Gemini 4 Neon | Integrasi Tahap 2 / Final Issue #17: hubungkan `profiler` & `compare` asli ke `app.py` (hapus seluruh stub) | [lihat #30](#entri-30) | Seluruh stub dihapus; `profile_columns`, `count_duplicates`, `count_inf`, `detect_outliers`, `compare_summary`, `compare_reports`, serta info multi-sheet `.xlsx` aktif; `pytest` 171/171, `AppTest`, dan benchmark 50.000 baris (0,54 dtk) lulus | Berhasil | Push `feat/marsha-ui-full`, buka PR `Closes #17` (reviewer: Berwyn) |
+| 31 | 29 Nov 2026 | Marshaniswah | Gemini 4 Neon | Memperbaiki 3 temuan review PR #50 (kolom bernama angka, pesan sukses lama, & catatan z-score data kecil) | [lihat #31](#entri-31) | `_kolom_numerik_riil` & `History.apply` mempertahankan tipe nama kolom asli (`int` Excel), format `KeyError` rapi, `last_info`/`last_warning` dibersihkan saat gagal, caption z-score data kecil ditambahkan + 1 tes regresi (`172/172` pytest & `AppTest` lulus) | Berhasil | Push ke `feat/marsha-ui-full`, minta review ulang Berwyn di PR #50 |
 
 ## Detail
 
@@ -1047,3 +1049,121 @@
 - **Modifikasi manual:** tidak ada
 - **Tindak lanjut:** PR `test/berwyn-loader-crosstest` (terkait #19); Naufal memindahkan tabel hasil ke TESTING.md (#18)
 - **Commit terkait:** `f1b3ffe` test: add loader cross-test file generator
+
+### Entri 30
+- **Tanggal:** 29 Nov 2026, 17.30 WIB
+- **Anggota:** Marshaniswah
+- **Alat LLM:** Gemini 4 Neon
+- **Teknik:** Role prompting, Context setting, Few-shot prompting, Constraint prompting, Output formatting
+- **Tujuan prompt:** Integrasi Tahap 2 / Final Issue #17 — menghapus seluruh stub tersisa di `app.py` dan menghubungkan `src/profiler.py` (`profile_columns`, `count_duplicates`, `count_inf`, `detect_outliers`) serta `src/compare.py` (`compare_summary`, `compare_reports`) secara end-to-end
+- **Prompt lengkap:**
+  ```
+  Kamu adalah senior Python & Streamlit developer yang teliti pada integrasi end-to-end, penanganan edge case, dan performa UI hingga 50.000 baris.
+
+  KONTEKS
+  Seluruh 5 modul inti di src/ kini sudah lengkap dan lulus 171 tes pytest di main:
+  - src/loader.py: load_file, LoadError (sudah terintegrasi di app.py)
+  - src/history.py & src/cleaner.py: History, Step + 5 aksi cleaner (sudah terintegrasi di app.py)
+  - src/profiler.py (baru masuk main):
+    * profile_columns(df) -> pd.DataFrame (10 kolom tetap; ±inf diabaikan di statistik; bool/complex non-numerik)
+    * count_duplicates(df) -> int
+    * count_inf(df) -> dict[str, int] ({kolom: jumlah_inf}, {} jika bersih)
+    * detect_outliers(df, col, method="iqr", threshold=1.5) -> tuple[pd.Series, float, float]
+      (mengembalikan (mask, nan, nan) jika tidak ada nilai finite, atau raise ValueError untuk kolom non-numerik/duplikat)
+  - src/compare.py (baru masuk main):
+    * compare_reports(before, after) -> pd.DataFrame (16 kolom perbandingan per kolom + status)
+    * compare_summary(df_before, df_after) -> pd.DataFrame (4 metrik tingkat dataset: baris, kolom, duplikat, total kosong)
+
+  TUGAS (INTEGRASI TAHAP 2 / FINAL ISSUE #17)
+  Pada branch baru feat/marsha-ui-full dari main, selesaikan integrasi penuh app.py dengan menghapus
+  seluruh stub yang tersisa:
+  1. Ganti _stub_profile_columns, _stub_count_duplicates, _stub_detect_outliers, dan _stub_compare_reports
+     dengan impor asli dari src.profiler dan src.compare.
+  2. Di Bagian 1 (metrik atas) & Bagian 2 (Laporan Kualitas + Deteksi Outlier):
+     - Tampilkan jumlah duplikat asli dari count_duplicates(df_current) (dengan caching).
+     - Tampilkan laporan kualitas asli dari profile_columns(df_current) (tetap pakai @st.cache_data).
+     - Panggil count_inf(df_current); jika tidak kosong, tampilkan peringatan st.warning(...) tentang
+       nilai ±inf yang diabaikan di statistik dasar.
+     - Tampilkan hasil deteksi outlier asli dari detect_outliers(df_current, ...) beserta preview baris
+       outlier (dibatasi head(20) bila ada outlier).
+  3. Di Bagian 3 (aksi handle_outliers):
+     - Filter kolom numerik riil (bukan bool/complex, selaras dengan src/profiler.py).
+     - Hitung batas bawah/atas otomatis dari detect_outliers asli (tetap pertahankan key ambang _{metode}
+       dan key batas dinamis agar berubah saat kolom/metode/ambang berubah).
+     - Jika batas yang dikembalikan non-finite (NaN, mis. kolom semua NaN/±inf), tampilkan st.warning
+       dan nonaktifkan tombol "Terapkan Aksi" (jangan kirim NaN ke st.number_input).
+  4. Di Bagian 6 (Perbandingan Kualitas Sebelum vs Sesudah — AC2):
+     - Tampilkan ringkasan tingkat dataset dari compare_summary(df_original, df_current) dan tabel
+       perbandingan per kolom dari compare_reports(laporan_awal, laporan_sekarang).
+  5. Hapus seluruh kode _stub_* dan semua label "(Stub)" di app.py serta perbarui caption/docstring
+     menjadi aplikasi terintegrasi penuh (F1–F6 + AC2).
+
+  CONTOH PERILAKU UI YANG DIHARAPKAN (FEW-SHOT)
+  - Kolom konstan (semua nilai 10) dengan z-score: tampilkan 0 outlier dan batas bawah=10.0, atas=10.0
+    tanpa error pembagian nol.
+  - Kolom numerik berisi np.inf: Bagian 2 menampilkan st.warning jumlah ±inf per kolom, dan statistik
+    mean/median tetap finite.
+  - Kolom numerik semua NaN pada aksi handle_outliers: tampilkan st.warning batas tidak terdefinisi
+    dan tombol "Terapkan Aksi" nonaktif tanpa crash.
+  - Setelah menerapkan impute + drop_duplicates: Bagian 6 menampilkan penurunan duplikat & nilai kosong
+    pada compare_summary serta status "berubah" pada kolom terkait di compare_reports.
+
+  BATASAN
+  - Python 3.12, Streamlit 1.67.0, pandas 3.1.1; tanpa library baru.
+  - Jangan ubah file di src/ atau tests/ yang sudah ada.
+  - df_original di st.session_state tidak pernah berubah; pratinjau tetap head(100) dan semua
+    st.dataframe memakai width="stretch" (tanpa use_container_width).
+  - Verifikasi dengan python -m pytest -q (171 passed), Streamlit AppTest end-to-end mencakup seluruh
+    skenario di atas, dan uji benchmark 50.000 baris pada alur profil + outlier + aksi + compare.
+
+  FORMAT JAWABAN
+  1) Ringkasan perubahan pada app.py (seluruh stub yang dihapus & fitur asli yang aktif).
+  2) Hasil verifikasi pytest, AppTest end-to-end (termasuk edge case ±inf, kolom konstan, semua NaN),
+     dan waktu proses 50.000 baris.
+  ```
+- **Ringkasan respons:** LLM menghapus seluruh stub dan label `"(Stub)"` di `app.py`, mengintegrasikan `profile_columns`, `count_duplicates`, `count_inf`, `detect_outliers` (`src/profiler.py`), serta `compare_summary` dan `compare_reports` (`src/compare.py`), menambahkan helper `_kolom_numerik_riil(df)` (mengecualikan `bool`/`complex`/kolom kembar), caching `@st.cache_data` untuk profiling/duplikat/inf, pratinjau 20 baris outlier, serta guard batas non-finite (`NaN`) pada `handle_outliers`. Hasil `python -m pytest -q`: 171 passed (1,24 detik); `AppTest` end-to-end (termasuk `±inf`, kolom konstan z-score, kolom semua `NaN`, `bool`, perbandingan, undo) seluruhnya lulus; benchmark 50.000 baris selesai dalam 0,54 detik.
+- **Hasil:** Berhasil
+- **Analisis error (jika ada):** tidak ada error pada integrasi maupun seluruh skenario edge case.
+- **Modifikasi manual:** menindaklanjuti saran uji silang Berwyn pada PR #49 / Issue #19, ditambahkan helper `_deteksi_info_multisheet()` di `app.py` agar unggahan `.xlsx` multi-sheet menampilkan `st.info` daftar sheet & sheet pertama yang dibaca (terverifikasi langsung pada `tmp_uji/multi.xlsx` dari `scripts/buat_file_uji.py`).
+- **Tindak lanjut:** commit `PROMPT_LOG.md`, push branch `feat/marsha-ui-full`, dan buka PR ke `main` dengan `Closes #17` (reviewer: Berwyn).
+- **Commit terkait:** `4f891d1` feat: integrate profiler, compare, and multi-sheet notice into streamlit ui
+
+### Entri 31
+- **Tanggal:** 29 Nov 2026
+- **Anggota:** Marshaniswah
+- **Alat LLM:** Gemini 4 Neon
+- **Teknik:** Iterative refinement, Context setting, Few-shot prompting
+- **Tujuan prompt:** Menindaklanjuti hasil review Berwyn pada PR #50 — memperbaiki kegagalan deteksi & penanganan outlier untuk kolom bernama angka (mis. header tahun Excel bertipe `int`), merapikan tampilan pesan `KeyError`, menghapus banner sukses lama saat aksi berikutnya gagal, serta menambahkan catatan saran IQR saat z-score tidak dapat mendeteksi outlier pada data kecil.
+- **Prompt lengkap:**
+  ```
+  [Wynnzzz](https://github.com/Wynnzzz)left a comment
+  Integrasi penuhnya sudah rapi, terima kasih! Saya uji dengan Streamlit AppTest pada hasil merge PR ini dengan main:
+  Bug batas 0/0 dari PR [#41](https://github.com/Wynnzzz/praktikum-vibecoding-kelompok-04/pull/41) sudah hilang. Pada harga = [10, 20, 30, 25, 1000], batas otomatis 5–45, dan cap hanya memotong 1000 menjadi 45.
+  Semua stub sudah diganti modul asli (profiler, count_inf, detect_outliers, compare_summary, compare_reports), dan tidak ada exception.
+  Info multi-sheet Excel dari saran [#19](https://github.com/Wynnzzz/praktikum-vibecoding-kelompok-04/issues/19) sudah masuk.
+  python -m pytest: 171 passed, dan tidak ada konflik dengan main.
+  Masih ada satu hal yang perlu diperbaiki sebelum merge.
+  Perlu diperbaiki
+  Deteksi outlier gagal untuk kolom yang namanya angka
+  _kolom_numerik_riil mengubah nama kolom non-string menjadi str(col):
+  hasil.append(str(col) if not isinstance(col, str) else col)
+  Padahal detect_outliers(df_current, "2024", ...) mencari kolom bertipe int 2024, jadi muncul KeyError.
+  Diuji dengan df = pd.DataFrame({2024: [1, 2, 3, 100], 2025: [5, 6, 7, 8]}):
+  Bagian 2 menampilkan error "Kolom '2024' tidak ditemukan di data."
+  Aksi handle_outliers untuk kolom itu ikut nonaktif.
+  Ini bukan kasus langka: header berupa tahun atau angka pada file Excel dibaca pd.read_excel sebagai int.
+  Usulan:
+  Simpan nama kolom aslinya: hasil.append(col).
+  Saat menampilkan KeyError, pakai st.error(err.args[0]), karena str(KeyError(...)) menambahkan tanda kutip ganda di pesan.
+  Catatan kecil (tidak memblokir)
+  Pesan sukses lama masih tampil saat aksi gagal (catatan dari review PR [#41](https://github.com/Wynnzzz/praktikum-vibecoding-kelompok-04/pull/41)). Contohnya impute mean pada harga (sukses), lalu impute mean pada kota (gagal): pesan hijau "berhasil diterapkan" dan pesan error tampil bersamaan. Kosongkan last_info dan last_warning di cabang except.
+  Peringatan z-score untuk data kecil (opsional). Dengan ambang 3, z-score tidak bisa mendeteksi outlier bila nilai finite ≤ 10 (|z| maksimum = (n-1)/√n). Contohnya [1, 2, 3, 4, 100] menampilkan 0 outlier. Bisa ditambah st.caption yang menyarankan IQR.
+  Setelah poin kolom bernama angka diperbaiki, saya review ulang.
+  ```
+- **Ringkasan respons:** LLM memperbaiki seluruh poin review pada `app.py` dan menemukan masalah lanjutan di `src/history.py` (`History._eksekusi_langkah` sebelumnya menolak nama kolom non-`str` sehingga `handle_outliers` pada kolom `int` `2024` akan gagal saat diterapkan). Perbaikan meliputi: (1) `_kolom_numerik_riil(df)` menyimpan nama kolom asli (`hasil.append(col)`) dan `History._eksekusi_langkah` menerima nama kolom hashable non-kosong termasuk `int`, (2) helper `_format_error(err)` menggunakan `err.args[0]` untuk `KeyError`, (3) `last_info` dan `last_warning` dikosongkan pada cabang `except` di Bagian 3, (4) helper `_catatan_zscore_data_kecil()` menampilkan `st.caption` saran IQR di Bagian 2 & 3 saat `(n - 1) / sqrt(n) <= threshold`, serta (5) menambah tes regresi `test_apply_dan_ekspor_kolom_bernama_angka` di `tests/test_history.py`. Verifikasi: `python -m pytest -q` (172 passed, 1,44 detik), `AppTest` seluruh skenario regresi PR #50 (`FULL_INTEGRATION_APPTEST_PASSED`), dan benchmark 50.000 baris selesai dalam 0,48 detik.
+- **Hasil:** Berhasil
+- **Analisis error (jika ada):** saat menguji end-to-end kolom bertipe `int` (`2024`), terdeteksi pula validasi `isinstance(step.column, str)` di `src/history.py` yang menolak kolom angka saat `History.apply` dipanggil; langsung diperbaiki dan dikunci dengan tes regresi `test_apply_dan_ekspor_kolom_bernama_angka`.
+- **Modifikasi manual:** tidak ada
+- **Tindak lanjut:** commit `PROMPT_LOG.md`, push ke branch `feat/marsha-ui-full` (memperbarui PR #50), dan beri kabar ke Berwyn untuk review ulang.
+- **Commit terkait:** `c8e78e6` fix: preserve numeric column names, clear stale feedback, and add small-n zscore hint
+

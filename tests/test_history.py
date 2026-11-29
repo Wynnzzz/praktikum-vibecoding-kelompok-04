@@ -317,5 +317,23 @@ def test_pipeline_lima_aksi_cleaner_asli_end_to_end() -> None:
     pd.testing.assert_frame_equal(df_reproduksi, df_akhir)
 
 
+def test_apply_dan_ekspor_kolom_bernama_angka() -> None:
+    df_awal = pd.DataFrame({2024: [1.0, 2.0, 3.0, 100.0], 2025: [5.0, 6.0, 7.0, 8.0]})
+    history = History()
+
+    df_hasil = history.apply(
+        df_awal,
+        Step(
+            action="handle_outliers",
+            column=2024,
+            params={"lower": -1.0, "upper": 10.0, "action": "cap"},
+        ),
+    )
+
+    assert df_hasil[2024].tolist() == [1.0, 2.0, 3.0, 10.0]
+    df_reproduksi = _jalankan_skrip(history.to_pandas_script(), df_awal)
+    pd.testing.assert_frame_equal(df_reproduksi, df_hasil)
+
+
 def test_history_tidak_mengimpor_streamlit() -> None:
     assert "streamlit" not in sys.modules or "streamlit" not in History.__init__.__globals__
