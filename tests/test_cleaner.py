@@ -335,3 +335,32 @@ def test_convert_type_input_tidak_berubah(df_angka, target):
     cadangan = df_angka.copy()
     convert_type(df_angka, "harga", target)
     pd.testing.assert_frame_equal(df_angka, cadangan)
+
+@pytest.mark.parametrize("strategy", ["mean", "median"])
+def test_impute_mengabaikan_inf(strategy):
+    df = pd.DataFrame({"x": [1.0, 2.0, np.inf, -np.inf, np.nan]})
+    hasil = impute(df, "x", strategy)
+    assert hasil.loc[4, "x"] == pytest.approx(1.5)
+    assert hasil.loc[2, "x"] == np.inf
+    assert hasil.loc[3, "x"] == -np.inf
+
+
+def test_impute_median_mayoritas_inf_tetap_terhingga():
+    df = pd.DataFrame({"x": [1.0, 2.0, np.inf, np.inf, np.nan]})
+    hasil = impute(df, "x", "median")
+    assert hasil.loc[4, "x"] == pytest.approx(1.5)
+
+
+def test_convert_type_teks_inf_dihitung_gagal():
+    df = pd.DataFrame({"x": ["inf", "-Infinity", "nan", "1,5"]})
+    hasil, n_gagal = convert_type(df, "x", "float")
+    assert hasil["x"].isna().tolist() == [True, True, True, False]
+    assert hasil.loc[3, "x"] == pytest.approx(1.5)
+    assert n_gagal == 3
+
+
+def test_convert_type_float_inf_numerik_dibiarkan():
+    df = pd.DataFrame({"x": [np.inf, 2.0]})
+    hasil, n_gagal = convert_type(df, "x", "float")
+    assert hasil.loc[0, "x"] == np.inf
+    assert n_gagal == 0

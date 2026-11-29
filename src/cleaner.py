@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 import re
 
 import pandas as pd
@@ -18,6 +19,8 @@ def impute(df: pd.DataFrame, col: str, strategy: str) -> pd.DataFrame:
         col: Nama kolom yang diimputasi.
         strategy: "mean" atau "median" (khusus kolom numerik), "mode"
             (semua tipe), atau "drop" (hapus baris yang kosong di kolom ini).
+            Nilai ±inf diabaikan saat menghitung mean/median, sama seperti
+            profiler; nilai inf yang sudah ada tidak diubah.
 
     Returns:
         DataFrame baru hasil imputasi. Untuk "drop", indeks di-reset.
@@ -45,7 +48,8 @@ def impute(df: pd.DataFrame, col: str, strategy: str) -> pd.DataFrame:
     if strategy in ("mean", "median"):
         if not is_numeric_dtype(hasil[col]):
             raise ValueError(f"Kolom '{col}' bukan numerik, gunakan modus")
-        nilai = hasil[col].mean() if strategy == "mean" else hasil[col].median()
+        terhingga = hasil[col].replace([math.inf, -math.inf], math.nan)
+        nilai = terhingga.mean() if strategy == "mean" else terhingga.median()
     else:
         modus = hasil[col].mode(dropna=True)
         if modus.empty:
@@ -203,7 +207,8 @@ def _ke_float(nilai: object) -> float:
 
     Teks dibaca dengan format Indonesia lebih dulu ("1.234,5" -> 1234.5).
     Teks yang tidak cocok format Indonesia dicoba sebagai angka biasa
-    ("12.5" -> 12.5).
+    ("12.5" -> 12.5). Teks "inf"/"infinity"/"nan" dianggap gagal; nilai
+    float inf yang sudah numerik dibiarkan.
     """
     if isinstance(nilai, bool):
         return float("nan")
@@ -213,9 +218,10 @@ def _ke_float(nilai: object) -> float:
     if _POLA_ANGKA_ID.match(teks):
         teks = teks.replace(".", "").replace(",", ".")
     try:
-        return float(teks)
+        hasil = float(teks)
     except ValueError:
         return float("nan")
+    return hasil if math.isfinite(hasil) else float("nan")
 
 
 def convert_type(
