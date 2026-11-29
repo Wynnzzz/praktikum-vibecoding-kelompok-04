@@ -1017,4 +1017,4 @@
 - **Analisis error (jika ada):** satu tes buatan LLM sendiri salah: `"1.234.567.890.123.456.789"` dikira di luar rentang int64, padahal nilainya ±1,2 × 10¹⁸ (batas int64 ±9,2 × 10¹⁸). LLM memeriksa ulang, lalu mengganti contohnya dengan angka yang benar-benar di luar rentang, tanpa mengubah kode perbaikan.
 - **Modifikasi manual:** tidak ada
 - **Tindak lanjut:** PR `fix/berwyn-cleaner-self-review` ke `main` (terkait #19); temuan rendah Entri 27 dicatat untuk dikerjakan bila waktu cukup
-- **Commit terkait:** (isi setelah commit)
+- **Commit terkait:** fede921 (HEAD -> fix/berwyn-cleaner-self-review) fix: handle Int64/boolean impute, large ints, and numeric dates in cleaner
