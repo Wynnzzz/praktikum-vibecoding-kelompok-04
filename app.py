@@ -1,103 +1,96 @@
 """Entry point Streamlit untuk aplikasi Asisten Pembersihan Data (Kelompok 04).
 
-Tahap 1 Integrasi (Issue #17):
-- Modul asli terintegrasi: ``src/loader.py``, ``src/cleaner.py`` (via ``src/history.py``),
-  dan ``src/history.py``.
-- Modul masih menggunakan stub sementara (menunggu Issue #12–#14):
-  ``src/profiler.py`` dan ``src/compare.py``.
+Integrasi penuh seluruh modul inti (F1–F6 + AC2):
+- ``src/loader.py`` (unggah CSV/Excel, encoding, delimiter, desimal koma)
+- ``src/profiler.py`` (laporan kualitas per kolom, duplikat, deteksi ±inf & outlier)
+- ``src/cleaner.py`` (5 aksi pembersihan murni, dijalankan melalui ``src/history.py``)
+- ``src/history.py`` (log langkah, undo, ekspor skrip pandas)
+- ``src/compare.py`` (ringkasan & perbandingan kualitas sebelum vs sesudah)
 """
 
 from __future__ import annotations
 
+import math
 from typing import Any
 
 import pandas as pd
+from pandas.api.types import is_bool_dtype, is_complex_dtype, is_numeric_dtype
 import streamlit as st
 
+from src.compare import compare_reports, compare_summary
 from src.history import History, Step
 from src.loader import LoadError, load_file
+from src.profiler import count_duplicates, count_inf, detect_outliers, profile_columns
 
 PREVIEW_MAX_ROWS = 100
 PREVIEW_DIFF_ROWS = 20
 
-KOLOM_LAPORAN = [
-    "kolom",
-    "dtype",
-    "n_missing",
-    "pct_missing",
-    "n_unique",
-    "mean",
-    "median",
-    "std",
-    "min",
-    "max",
-]
-
 
 # =============================================================================
-# STUB SEMENTARA (hanya untuk profiler & compare — menunggu Issue #12–#14)
+# HELPER CACHE, FILTER KOLOM, & STATE
 # =============================================================================
 
 
-def _stub_profile_columns(df: pd.DataFrame) -> pd.DataFrame:
-    """Stub untuk ``src.profiler.profile_columns`` dengan skema kolom tetap."""
-    baris = [
-        {
-            "kolom": col,
-            "dtype": str(df[col].dtype),
-            "n_missing": int(df[col].isna().sum()),
-            "pct_missing": round(float(df[col].isna().mean() * 100), 2) if len(df) else 0.0,
-            "n_unique": int(df[col].nunique(dropna=True)),
-            "mean": None,
-            "median": None,
-            "std": None,
-            "min": None,
-            "max": None,
-        }
-        for col in df.columns
-    ]
-    return pd.DataFrame(baris, columns=KOLOM_LAPORAN)
-
-
-def _stub_count_duplicates(df: pd.DataFrame) -> int:
-    """Stub untuk ``src.profiler.count_duplicates``."""
-    return 0
-
-
-def _stub_detect_outliers(
-    df: pd.DataFrame,
-    col: str,
-    method: str = "iqr",
-    threshold: float = 1.5,
-) -> tuple[pd.Series, float, float]:
-    """Stub untuk ``src.profiler.detect_outliers``."""
-    mask = pd.Series(False, index=df.index, dtype=bool)
-    return mask, 0.0, 0.0
-
-
-def _stub_compare_reports(
-    before: pd.DataFrame, after: pd.DataFrame
-) -> pd.DataFrame:
-    """Stub untuk ``src.compare.compare_reports``."""
-    return pd.DataFrame(
-        {
-            "kolom": before["kolom"],
-            "missing_sebelum": before["n_missing"],
-            "missing_sesudah": after["n_missing"],
-            "selisih_missing": after["n_missing"] - before["n_missing"],
-        }
-    )
-
-
-# =============================================================================
-# HELPER CACHE & STATE
-# =============================================================================
+def _kolom_numerik_riil(df: pd.DataFrame) -> list[str]:
+    """Mengembalikan nama kolom numerik riil (bukan bool/complex/duplikat)."""
+    duplikat_nama = set(df.columns[df.columns.duplicated()].tolist())
+    hasil: list[str] = []
+    for idx, col in enumerate(df.columns):
+        if col in duplikat_nama:
+            continue
+        seri = df.iloc[:, idx]
+        if (
+            is_numeric_dtype(seri)
+            and not is_bool_dtype(seri)
+            and not is_complex_dtype(seri)
+        ):
+            hasil.append(str(col) if not isinstance(col, str) else col)
+    return hasil
 
 
 @st.cache_data(show_spinner=False)
 def _cached_profile(df: pd.DataFrame) -> pd.DataFrame:
-    """Membungkus profiling dengan cache agar dataset hingga 50.000 baris lancar."""
-    return _stub_profile_columns(df)
+    """Membungkus profiling kolom dengan cache agar dataset hingga 50.000 baris lancar."""
+    return profile_columns(df)
+
+
+@st.cache_data(show_spinner=False)
+def _cached_duplicates(df: pd.DataFrame) -> int:
+    """Membungkus penghitungan baris duplikat dengan cache."""
+    return count_duplicates(df)
+
+
+@st.cache_data(show_spinner=False)
+def _cached_inf(df: pd.DataFrame) -> dict[str, int]:
+    """Membungkus penghitungan nilai ±inf per kolom dengan cache."""
+    return count_inf(df)
+
+
+def _deteksi_info_multisheet(file_obj: Any, filename: str) -> str | None:
+    """Mengembalikan pesan info bila file Excel memiliki lebih dari satu sheet."""
+    if not filename.lower().endswith(".xlsx"):
+        return None
+    try:
+        if hasattr(file_obj, "seek"):
+            file_obj.seek(0)
+        with pd.ExcelFile(file_obj, engine="openpyxl") as excel_file:
+            sheets = list(excel_file.sheet_names)
+    except Exception:
+        return None
+    finally:
+        if hasattr(file_obj, "seek"):
+            try:
+                file_obj.seek(0)
+            except OSError:
+                pass
+
+    if len(sheets) > 1:
+        daftar = ", ".join(sheets)
+        return (
+            f"File Excel memiliki {len(sheets)} sheet ({daftar}); "
+            f"yang dibaca: '{sheets[0]}'."
+        )
+    return None
 
 
 def _init_session_state() -> None:
@@ -108,6 +101,7 @@ def _init_session_state() -> None:
         "df_current": None,
         "df_prev": None,
         "history": History(),
+        "upload_info": None,
         "last_info": None,
         "last_warning": None,
     }
@@ -123,6 +117,7 @@ def _reset_dataset_state() -> None:
     st.session_state["df_current"] = None
     st.session_state["df_prev"] = None
     st.session_state["history"] = History()
+    st.session_state["upload_info"] = None
     st.session_state["last_info"] = None
     st.session_state["last_warning"] = None
 
@@ -143,8 +138,8 @@ def main() -> None:
     st.title("Asisten Pembersihan Data")
     st.caption(
         "Kelompok 04 — Praktikum Vibe Coding & Prompt Engineering (Topik 3). "
-        "Integrasi Tahap 1: loader, cleaner (5 aksi), dan history sudah aktif; "
-        "profiler & compare masih menggunakan stub sementara."
+        "Unggah CSV/Excel, tinjau laporan kualitas & outlier, terapkan aksi "
+        "pembersihan per kolom, bandingkan hasil, lalu unduh data bersih tanpa kode."
     )
 
     # -------------------------------------------------------------------------
@@ -193,6 +188,7 @@ def main() -> None:
         if st.session_state["file_id"] != file_id:
             sep_val = None if sep_opsi == "Otomatis" else ("\t" if sep_opsi == "\\t" else sep_opsi)
             enc_val = None if encoding_opsi == "Otomatis" else encoding_opsi
+            info_sheet = _deteksi_info_multisheet(uploaded, uploaded.name)
             try:
                 df_loaded = load_file(
                     uploaded,
@@ -212,6 +208,7 @@ def main() -> None:
             st.session_state["df_current"] = df_loaded.copy()
             st.session_state["df_prev"] = None
             st.session_state["history"] = History()
+            st.session_state["upload_info"] = info_sheet
             st.session_state["last_info"] = None
             st.session_state["last_warning"] = None
 
@@ -219,28 +216,37 @@ def main() -> None:
         st.info("Unggah file CSV atau Excel (.xlsx) untuk memulai pemeriksaan dan pembersihan data.")
         return
 
+    if st.session_state["upload_info"]:
+        st.info(st.session_state["upload_info"])
+
     df_original: pd.DataFrame = st.session_state["df_original"]
     df_current: pd.DataFrame = st.session_state["df_current"]
 
     col_m1, col_m2, col_m3 = st.columns(3)
     col_m1.metric("Jumlah Baris (Saat Ini)", f"{len(df_current):,}")
     col_m2.metric("Jumlah Kolom", f"{len(df_current.columns):,}")
-    col_m3.metric("Baris Duplikat (Stub)", f"{_stub_count_duplicates(df_current):,}")
+    col_m3.metric("Baris Duplikat", f"{_cached_duplicates(df_current):,}")
 
     st.caption(f"Menampilkan maksimal {PREVIEW_MAX_ROWS} baris pertama.")
     st.dataframe(df_current.head(PREVIEW_MAX_ROWS), width="stretch")
 
     # -------------------------------------------------------------------------
-    # Bagian 2: Laporan Kualitas & Deteksi Outlier (F2, F3 — Stub)
+    # Bagian 2: Laporan Kualitas & Deteksi Outlier (F2, F3 — src/profiler.py)
     # -------------------------------------------------------------------------
-    st.header("2. Laporan Kualitas Data & Deteksi Outlier (Stub)")
+    st.header("2. Laporan Kualitas Data & Deteksi Outlier")
     laporan_sekarang = _cached_profile(df_current)
     st.dataframe(laporan_sekarang, width="stretch")
 
-    with st.expander("Deteksi Outlier Kolom Numerik (F3 — Stub)"):
-        kolom_numerik = df_current.select_dtypes(include="number").columns.tolist()
+    inf_counts = _cached_inf(df_current)
+    if inf_counts:
+        st.warning(
+            f"Nilai ±inf terdeteksi (diabaikan di statistik dasar): {inf_counts}"
+        )
+
+    with st.expander("Deteksi Outlier Kolom Numerik (F3)"):
+        kolom_numerik = _kolom_numerik_riil(df_current)
         if not kolom_numerik:
-            st.info("Tidak ada kolom numerik yang terdeteksi.")
+            st.info("Tidak ada kolom numerik riil yang dapat diperiksa.")
         else:
             c_out1, c_out2, c_out3 = st.columns(3)
             kolom_out = c_out1.selectbox(
@@ -256,13 +262,31 @@ def main() -> None:
                 min_value=0.1,
                 key=f"out_det_threshold_{metode_out}",
             )
-            mask, lower, upper = _stub_detect_outliers(
-                df_current, kolom_out, method=metode_out, threshold=float(ambang_out)
-            )
-            st.write(
-                f"Terdeteksi **{int(mask.sum())}** outlier (stub) | "
-                f"Batas bawah: `{lower}` | Batas atas: `{upper}`"
-            )
+            try:
+                mask, lower, upper = detect_outliers(
+                    df_current, kolom_out, method=metode_out, threshold=float(ambang_out)
+                )
+            except (ValueError, KeyError) as err:
+                st.error(str(err))
+            else:
+                n_out = int(mask.sum())
+                if math.isfinite(lower) and math.isfinite(upper):
+                    st.write(
+                        f"Terdeteksi **{n_out:,}** outlier | "
+                        f"Batas bawah: `{round(lower, 4)}` | Batas atas: `{round(upper, 4)}`"
+                    )
+                else:
+                    st.write(
+                        f"Terdeteksi **{n_out:,}** outlier | "
+                        "Batas tidak terdefinisi (tidak ada nilai terhingga pada kolom ini)."
+                    )
+                if n_out > 0:
+                    st.caption(
+                        f"Pratinjau maksimal {PREVIEW_DIFF_ROWS} baris outlier yang terdeteksi:"
+                    )
+                    st.dataframe(
+                        df_current.loc[mask].head(PREVIEW_DIFF_ROWS), width="stretch"
+                    )
 
     # -------------------------------------------------------------------------
     # Bagian 3: Pilih Kolom & Aksi Pembersihan (F4 — src/cleaner.py via History)
@@ -302,9 +326,9 @@ def main() -> None:
         kolom_pilihan = subset if subset else None
         params["subset"] = kolom_pilihan
     elif aksi == "handle_outliers":
-        kolom_numerik_aksi = df_current.select_dtypes(include="number").columns.tolist()
+        kolom_numerik_aksi = _kolom_numerik_riil(df_current)
         if not kolom_numerik_aksi:
-            st.warning("Tidak ada kolom numerik untuk penanganan outlier.")
+            st.warning("Tidak ada kolom numerik riil untuk penanganan outlier.")
             aksi_siap = False
         else:
             kolom_pilihan = st.selectbox(
@@ -312,7 +336,7 @@ def main() -> None:
             )
             c_ao1, c_ao2, c_ao3 = st.columns(3)
             metode_aksi = c_ao1.selectbox(
-                "Metode deteksi (Stub)", options=["iqr", "zscore"], key="aksi_out_method"
+                "Metode deteksi", options=["iqr", "zscore"], key="aksi_out_method"
             )
             default_thr_aksi = 1.5 if metode_aksi == "iqr" else 3.0
             ambang_aksi = c_ao2.number_input(
@@ -324,32 +348,48 @@ def main() -> None:
             params["action"] = c_ao3.selectbox(
                 "Aksi outlier", options=["cap", "remove"], key="aksi_out_action"
             )
-            _, lower_aksi, upper_aksi = _stub_detect_outliers(
-                df_current,
-                kolom_pilihan,
-                method=metode_aksi,
-                threshold=float(ambang_aksi),
-            )
-            c_b1, c_b2 = st.columns(2)
-            kunci_batas = f"{kolom_pilihan}_{metode_aksi}_{ambang_aksi}"
-            params["lower"] = float(
-                c_b1.number_input(
-                    "Batas bawah (lower)",
-                    value=float(lower_aksi),
-                    key=f"aksi_out_lower_{kunci_batas}",
+            try:
+                mask_aksi, lower_aksi, upper_aksi = detect_outliers(
+                    df_current,
+                    kolom_pilihan,
+                    method=metode_aksi,
+                    threshold=float(ambang_aksi),
                 )
-            )
-            params["upper"] = float(
-                c_b2.number_input(
-                    "Batas atas (upper)",
-                    value=float(upper_aksi),
-                    key=f"aksi_out_upper_{kunci_batas}",
-                )
-            )
-            st.caption(
-                "Nilai awal batas berasal dari deteksi outlier (stub) dan dapat "
-                "disesuaikan manual untuk pengujian aksi outlier asli."
-            )
+            except (ValueError, KeyError) as err:
+                st.error(str(err))
+                aksi_siap = False
+            else:
+                if not (math.isfinite(lower_aksi) and math.isfinite(upper_aksi)):
+                    st.warning(
+                        "Batas outlier tidak terdefinisi (kolom tidak memiliki nilai "
+                        "terhingga / semua NaN atau ±inf)."
+                    )
+                    aksi_siap = False
+                else:
+                    c_b1, c_b2 = st.columns(2)
+                    n_langkah = len(st.session_state["history"].steps)
+                    kunci_batas = (
+                        f"{kolom_pilihan}_{metode_aksi}_{ambang_aksi}_"
+                        f"{len(df_current)}_{n_langkah}"
+                    )
+                    params["lower"] = float(
+                        c_b1.number_input(
+                            "Batas bawah (lower)",
+                            value=float(lower_aksi),
+                            key=f"aksi_out_lower_{kunci_batas}",
+                        )
+                    )
+                    params["upper"] = float(
+                        c_b2.number_input(
+                            "Batas atas (upper)",
+                            value=float(upper_aksi),
+                            key=f"aksi_out_upper_{kunci_batas}",
+                        )
+                    )
+                    st.caption(
+                        f"Terdeteksi {int(mask_aksi.sum()):,} outlier ({metode_aksi}). "
+                        "Nilai batas dihitung otomatis dan dapat disesuaikan bila diperlukan."
+                    )
     elif aksi == "standardize_text":
         kolom_pilihan = st.selectbox(
             "Kolom teks", options=df_current.columns.tolist(), key="aksi_text_col"
@@ -442,12 +482,16 @@ def main() -> None:
                 st.warning(str(err))
 
     # -------------------------------------------------------------------------
-    # Bagian 6: Perbandingan Laporan Kualitas Sebelum vs Sesudah (AC2 — Stub)
+    # Bagian 6: Perbandingan Laporan Kualitas Sebelum vs Sesudah (AC2 — src/compare.py)
     # -------------------------------------------------------------------------
-    st.header("6. Perbandingan Kualitas Sebelum vs Sesudah (Stub)")
+    st.header("6. Perbandingan Kualitas Sebelum vs Sesudah")
+    st.subheader("Ringkasan Tingkat Dataset")
+    st.dataframe(compare_summary(df_original, df_current), width="stretch")
+
+    st.subheader("Perbandingan Per Kolom")
     laporan_awal = _cached_profile(df_original)
     st.dataframe(
-        _stub_compare_reports(laporan_awal, laporan_sekarang),
+        compare_reports(laporan_awal, laporan_sekarang),
         width="stretch",
     )
 
