@@ -145,6 +145,21 @@ def test_compare_reports_laporan_kosong_nol_baris() -> None:
     assert len(hasil) == 0
 
 
+def test_compare_reports_hanya_std_berubah_dan_urutan_kolom_ditukar() -> None:
+    # mean, n_missing, n_unique sama, hanya sebaran (std/min/max) berubah
+    rep_b = profile_columns(pd.DataFrame({"x": [1.0, 5.0, 9.0], "y": [10, 20, 30]}))
+    rep_a = profile_columns(pd.DataFrame({"y": [10, 20, 30], "x": [3.0, 5.0, 7.0]}))
+    rep_b.index = [10, 20]
+    rep_a.index = [99, 88]
+
+    hasil = compare_reports(rep_b, rep_a)
+    assert list(hasil["kolom"]) == ["x", "y"]
+    assert list(hasil.index) == [0, 1]
+    assert hasil.loc[0, "status"] == "berubah"
+    assert float(hasil.loc[0, "selisih_mean"]) == pytest.approx(0.0)
+    assert hasil.loc[1, "status"] == "tidak berubah"
+
+
 # =============================================================================
 # 3. NORMAL & EDGE CASES — compare_summary
 # =============================================================================
