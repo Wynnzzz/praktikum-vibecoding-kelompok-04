@@ -13,7 +13,14 @@ import pandas as pd
 import pyarrow as pa
 import pytest
 
-from src.profiler import KOLOM_LAPORAN, count_duplicates, count_inf, profile_columns
+from src.cleaner import handle_outliers
+from src.profiler import (
+    KOLOM_LAPORAN,
+    count_duplicates,
+    count_inf,
+    detect_outliers,
+    profile_columns,
+)
 
 
 # =============================================================================
@@ -315,3 +322,183 @@ def test_performa_smoke_50000_baris() -> None:
     assert len(laporan) == 3
     assert isinstance(dup, int)
     assert durasi < 5.0
+
+
+# =============================================================================
+# 6. ISSUE #13 — detect_outliers (NORMAL, EDGE, ERROR, & INTEGRASI CLEANER)
+# =============================================================================
+
+
+def test_detect_outliers_iqr_normal(
+    df_outlier_kecil: pd.DataFrame, df_outlier_zscore: pd.DataFrame
+) -> None:
+    mask1, lo1, hi1 = detect_outliers(df_outlier_kecil, "nilai", method="iqr", threshold=1.5)
+    assert isinstance(mask1, pd.Series)
+    assert mask1.dtype == bool
+    assert lo1 == pytest.approx(-3.5)
+    assert hi1 == pytest.approx(14.5)
+    assert int(mask1.sum()) == 1
+    assert bool(mask1.iloc[9]) is True
+
+    mask2, lo2, hi2 = detect_outliers(df_outlier_zscore, "nilai", method="iqr", threshold=1.5)
+    assert lo2 == pytest.approx(-8.5)
+    assert hi2 == pytest.approx(29.5)
+    assert int(mask2.sum()) == 1
+    assert bool(mask2.iloc[19]) is True
+
+
+def test_detect_outliers_zscore_normal_dan_batas_n10(
+    df_outlier_kecil: pd.DataFrame, df_outlier_zscore: pd.DataFrame
+) -> None:
+    # Batas matematis: n=10 tidak mungkin punya |z| > 3.0
+    mask10, _, _ = detect_outliers(df_outlier_kecil, "nilai", method="zscore", threshold=3.0)
+    assert int(mask10.sum()) == 0
+
+    # n=20 mendeteksi tepat 1 outlier (nilai 100.0 pada indeks 19)
+    mask20, lo20, hi20 = detect_outliers(df_outlier_zscore, "nilai", method="zscore", threshold=3.0)
+    assert lo20 == pytest.approx(-48.07, abs=0.01)
+    assert hi20 == pytest.approx(77.07, abs=0.01)
+    assert int(mask20.sum()) == 1
+    assert bool(mask20.iloc[19]) is True
+
+
+def test_detect_outliers_threshold_dan_batas_inklusif() -> None:
+    # Threshold lebih longgar mengubah deteksi
+    df = pd.DataFrame({"x": [1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 20.0]})
+    mask_ketat, _, _ = detect_outliers(df, "x", method="iqr", threshold=1.5)
+    mask_longgar, _, _ = detect_outliers(df, "x", method="iqr", threshold=3.0)
+    assert int(mask_ketat.sum()) == 1
+    assert int(mask_longgar.sum()) == 0
+
+    # Nilai tepat di batas tidak dianggap outlier (inklusif)
+    # Q1=2, Q3=4 -> IQR=2, threshold=1.0 -> lower=0, upper=6
+    df_batas = pd.DataFrame({"x": [0.0, 2.0, 3.0, 4.0, 6.0]})
+    mask_b, lo_b, hi_b = detect_outliers(df_batas, "x", method="iqr", threshold=1.0)
+    assert lo_b == pytest.approx(0.0)
+    assert hi_b == pytest.approx(6.0)
+    assert int(mask_b.sum()) == 0
+
+
+@pytest.mark.parametrize("method", ["iqr", "zscore"])
+def test_detect_outliers_konstan_semua_nan_dan_nol_baris(
+    df_konstan: pd.DataFrame, df_semua_nan: pd.DataFrame, method: str
+) -> None:
+    mask_k, lo_k, hi_k = detect_outliers(df_konstan, "nilai", method=method)
+    assert int(mask_k.sum()) == 0
+    assert lo_k == pytest.approx(10.0)
+    assert hi_k == pytest.approx(10.0)
+
+    mask_nan, lo_nan, hi_nan = detect_outliers(df_semua_nan, "kosong", method=method)
+    assert int(mask_nan.sum()) == 0
+    assert math.isnan(lo_nan) and math.isnan(hi_nan)
+
+    df_kosong = pd.DataFrame({"x": pd.Series(dtype="float64")})
+    mask_0, lo_0, hi_0 = detect_outliers(df_kosong, "x", method=method)
+    assert len(mask_0) == 0
+    assert math.isnan(lo_0) and math.isnan(hi_0)
+
+
+def test_detect_outliers_indeks_non_default_nan_dan_nullable_int() -> None:
+    df = pd.DataFrame(
+        {"x": pd.array([1, 2, pd.NA, 4, 5, 6, 7, 8, 9, 100], dtype="Int64")},
+        index=[10, 20, 30, 40, 50, 60, 70, 80, 90, 100],
+    )
+    mask, _, _ = detect_outliers(df, "x", method="iqr", threshold=1.5)
+    assert list(mask.index) == list(df.index)
+    assert bool(mask.loc[30]) is False  # posisi <NA> bukan outlier
+    assert bool(mask.loc[100]) is True  # nilai 100 adalah outlier
+
+
+@pytest.mark.parametrize("method", ["iqr", "zscore"])
+def test_detect_outliers_inf_ditandai_outlier_batas_tanpa_inf(method: str) -> None:
+    # Batas dihitung tanpa inf, tetapi +inf dan -inf tetap ditandai True
+    df_base = pd.DataFrame({"x": [float(i) for i in range(1, 20)]})
+    df_with_inf = pd.DataFrame(
+        {"x": [float(i) for i in range(1, 20)] + [np.inf, -np.inf, np.nan]}
+    )
+    _, lo_base, hi_base = detect_outliers(df_base, "x", method=method, threshold=3.0)
+    mask_inf, lo_inf, hi_inf = detect_outliers(df_with_inf, "x", method=method, threshold=3.0)
+
+    assert lo_inf == pytest.approx(lo_base)
+    assert hi_inf == pytest.approx(hi_base)
+    assert bool(mask_inf.iloc[19]) is True   # +inf -> outlier
+    assert bool(mask_inf.iloc[20]) is True   # -inf -> outlier
+    assert bool(mask_inf.iloc[21]) is False  # NaN -> bukan outlier
+
+    # 1 nilai finite + inf -> batas (10.0, 10.0), inf tetap True
+    df_satu = pd.DataFrame({"x": [10.0, np.inf]})
+    mask_s, lo_s, hi_s = detect_outliers(df_satu, "x", method=method)
+    assert lo_s == pytest.approx(10.0) and hi_s == pytest.approx(10.0)
+    assert list(mask_s) == [False, True]
+
+    # Semua nilai inf -> batas (nan, nan), semua inf tetap True
+    df_all_inf = pd.DataFrame({"x": [np.inf, -np.inf]})
+    mask_a, lo_a, hi_a = detect_outliers(df_all_inf, "x", method=method)
+    assert math.isnan(lo_a) and math.isnan(hi_a)
+    assert list(mask_a) == [True, True]
+
+
+def test_detect_outliers_overflow_ekstrem_tanpa_warning() -> None:
+    df = pd.DataFrame({"x": [1e308, -1e308, 0.0]})
+    with warnings.catch_warnings(record=True) as rekaman:
+        warnings.simplefilter("always")
+        mask, lo, hi = detect_outliers(df, "x", method="zscore", threshold=3.0)
+
+    runtime_warnings = [w for w in rekaman if issubclass(w.category, RuntimeWarning)]
+    assert runtime_warnings == []
+    assert int(mask.sum()) == 0
+    assert math.isnan(lo) and math.isnan(hi)
+
+
+def test_detect_outliers_error_validasi(df_kotor_kecil: pd.DataFrame) -> None:
+    with pytest.raises(ValueError):
+        detect_outliers("bukan_df", "x")  # type: ignore[arg-type]
+
+    with pytest.raises(KeyError):
+        detect_outliers(df_kotor_kecil, "kolom_tidak_ada")
+
+    with pytest.raises(ValueError):
+        detect_outliers(df_kotor_kecil, "umur", method="mad")
+
+    for bad_thr in (0, -1.5, True, False, float("nan"), float("inf"), "1.5"):
+        with pytest.raises(ValueError):
+            detect_outliers(df_kotor_kecil, "umur", method="iqr", threshold=bad_thr)  # type: ignore[arg-type]
+
+    # Kolom non-numerik: teks & bool
+    with pytest.raises(ValueError):
+        detect_outliers(df_kotor_kecil, "kota")
+    with pytest.raises(ValueError):
+        detect_outliers(df_kotor_kecil, "aktif")
+
+    # Kolom datetime, boolean nullable, complex
+    df_extra = pd.DataFrame(
+        {
+            "tgl": pd.to_datetime(["2026-01-01", "2026-01-02"]),
+            "b_null": pd.Series([True, pd.NA], dtype="boolean"),
+            "kompleks": [1 + 2j, 3 + 4j],
+        }
+    )
+    for col in ("tgl", "b_null", "kompleks"):
+        with pytest.raises(ValueError):
+            detect_outliers(df_extra, col)
+
+    # Nama kolom kembar
+    df_dup_col = pd.DataFrame([[1.0, 2.0], [3.0, 4.0]], columns=["x", "x"])
+    with pytest.raises(ValueError, match="duplikat"):
+        detect_outliers(df_dup_col, "x")
+
+
+def test_detect_outliers_input_tidak_berubah_dan_kompatibel_cleaner(
+    df_outlier_zscore: pd.DataFrame,
+) -> None:
+    salinan = df_outlier_zscore.copy(deep=True)
+    mask, lower, upper = detect_outliers(df_outlier_zscore, "nilai", method="iqr", threshold=1.5)
+    pd.testing.assert_frame_equal(df_outlier_zscore, salinan)
+
+    # Kompatibel dengan cleaner.handle_outliers (cap & remove)
+    capped = handle_outliers(df_outlier_zscore, "nilai", lower, upper, action="cap")
+    assert float(capped["nilai"].max()) <= upper
+    assert float(capped["nilai"].min()) >= lower
+
+    removed = handle_outliers(df_outlier_zscore, "nilai", lower, upper, action="remove")
+    assert len(removed) == len(df_outlier_zscore) - int(mask.sum())
