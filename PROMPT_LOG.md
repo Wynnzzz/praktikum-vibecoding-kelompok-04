@@ -30,6 +30,9 @@
 | 25 | 29 Nov 2026 | Naufal | Gemini 4 Neon | Implementasi `src/compare.py` (#14) dan 15 unit test awal di `tests/test_compare.py` | [lihat #25](#entri-25) | `compare_reports` + `compare_summary` + 15 tes (`156/156` total lulus); diperbaiki urutan kolom `outer` merge | Berhasil | Lanjut audit ulang seluruh kasus uji & validasi |
 | 26 | 29 Nov 2026 | Naufal | Gemini 4 Carbon / Neon | Audit ulang, hardening validasi, & 3 tes tambahan `src/compare.py` (#14) | [lihat #26](#entri-26) | Menemukan 3 celah (`n_missing=inf`, skema kembar/kosong, overflow `selisih_mean`) & 2 skenario uji; diperbaiki + 18/18 tes compare (`159/159` lulus) | Berhasil | Commit `PROMPT_LOG.md`, push & buka PR `#14` |
 
+| 27 | 29 Nov 2026 | Berwyn | Claude | Self-review `src/cleaner.py`: mutasi input, NaN/tipe campuran, kontrak SPEC, kasus belum dites | [lihat #27](#entri-27) | Tabel 13 temuan (1 tinggi, 4 sedang, 8 rendah), semua dibuktikan dengan menjalankan kode; tidak ada fungsi yang mengubah input | Berhasil | Perbaiki temuan tinggi–sedang (Entri 28) |
+| 28 | 29 Nov 2026 | Berwyn | Claude | Memperbaiki temuan self-review berisiko tinggi–sedang di `cleaner.py` | [lihat #28](#entri-28) | 4 perbaikan (`impute` Int64/boolean, `convert_type` int besar & datetime numerik) + 12 tes; 171 passed | Berhasil | PR `fix/berwyn-cleaner-self-review` |
+
 ## Detail
 
 ### Entri 1
@@ -966,3 +969,52 @@
 - **Modifikasi manual:** peninjauan temuan audit dan konfirmasi akhir sebelum push PR.
 - **Tindak lanjut:** commit `PROMPT_LOG.md`, push `feat/naufal-compare-reports`, buka PR `Closes #14` (reviewer: Berwyn), lalu lanjut Issue #4 (`data/sample/dirty_sales_id.csv`).
 - **Commit terkait:** `1fee391` fix: harden compare report validation and handle mean diff overflow
+
+### Entri 27
+- **Tanggal:** 29 Nov 2026
+- **Anggota:** Berwyn Izzut Taghyir
+- **Alat LLM:** Claude (Claude Code, model Opus 5.5)
+- **Teknik:** Role prompting, Self-review, Constraint prompting ("JANGAN menulis ulang kodenya"), Output formatting (tabel)
+- **Tujuan prompt:** meminta LLM meninjau `src/cleaner.py` di `main` tanpa menulis ulang kode, untuk menemukan mutasi input, masalah NaN/kolom kosong/tipe campuran, ketidaksesuaian kontrak, dan kasus yang belum dites
+- **Prompt lengkap:**
+  ```
+  Kamu adalah code reviewer yang teliti. Tinjau src/cleaner.py berikut.
+  JANGAN menulis ulang kodenya. Cari:
+  1. Fungsi yang (tanpa sengaja) mengubah DataFrame input.
+  2. Penanganan NaN, kolom kosong, kolom bertipe campuran.
+  3. Ketidaksesuaian dengan kontrak SPEC.md
+  4. Kasus yang belum dites.
+  Format jawaban: tabel | No | Fungsi | Masalah | Tingkat (tinggi/sedang/rendah) | Saran perbaikan |
+  ```
+- **Ringkasan respons:** LLM membaca `cleaner.py` dan tabel kontrak `SPEC.md` §6 di `main`, lalu menjalankan 21 kasus uji tepi sebelum menyusun tabel 13 temuan.
+  - **Mutasi input:** tidak ditemukan; kelima fungsi memakai `df.copy()` dan sudah punya tes "input tidak berubah".
+  - **Tinggi (1):** `impute` mean pada kolom `Int64` melempar `TypeError` (alur `convert_type(int)` → `impute(mean)` pasti gagal).
+  - **Sedang (4):** `convert_type` int crash untuk angka di luar int64 dan membulatkan diam-diam angka ≥ 17 digit; `convert_type` datetime membaca `20261127` sebagai 1970; `impute` mean/median pada kolom `boolean` melempar `TypeError`; kasus-kasus tersebut belum dites.
+  - **Rendah (8):** bool dianggap numerik di `handle_outliers` (`True` → 0.5), batas `NaN` diterima tanpa error, `drop_duplicates(subset=[])` memberi error internal pandas, nama kolom kembar memberi pesan menyesatkan, kolom bool di `convert_type(float)` jadi NaN semua, `standardize_text` mengubah dtype `str` → `object`, teks kontrak SPEC soal spasi ganda tidak sesuai kode, `impute` pada kolom semua NaN diam-diam tidak berubah.
+- **Hasil:** Berhasil
+- **Analisis error (jika ada):** placeholder `<tempel kontrak dari SPEC.md>` terkirim tanpa diisi; LLM mengambil kontrak dari `SPEC.md` di repo. Setiap temuan dibuktikan dengan menjalankan kode (bukan dugaan), misalnya `TypeError: Invalid value '2.3333333333333335' for dtype 'Int64'` dan `12345678901234567` → `12345678901234568`. Batasan "JANGAN menulis ulang kodenya" membuat jawaban fokus pada temuan, sehingga perbaikan bisa dipilih berdasarkan tingkat risiko.
+- **Modifikasi manual:** tidak ada
+- **Tindak lanjut:** perbaiki temuan tingkat tinggi–sedang (Entri 28); temuan rendah dicatat saja
+- **Commit terkait:** — (review, tanpa perubahan kode)
+
+### Entri 28
+- **Tanggal:** 29 Nov 2026
+- **Anggota:** Berwyn Izzut Taghyir
+- **Alat LLM:** Claude (Claude Code, model Opus 5.5)
+- **Teknik:** Context setting (melanjutkan tabel temuan Entri 27), Constraint prompting (hanya tingkat tinggi–sedang)
+- **Tujuan prompt:** memperbaiki temuan self-review Entri 27 yang berisiko tinggi dan sedang
+- **Prompt lengkap:**
+  ```
+  Perbaiki masalah dengan tingkat risiko tinggi - sedang
+  ```
+- **Ringkasan respons:** LLM membuat branch `fix/berwyn-cleaner-self-review` dari `main`, lalu menulis 12 tes lebih dulu (9 gagal sebelum perbaikan) sebelum mengubah kode:
+  - `impute`: kolom `Int64` diubah ke `Float64` bila nilai pengisi pecahan (bulat tetap `Int64`); kolom bool ditolak untuk mean/median dengan `ValueError` "gunakan modus". Logika `Int64` → `Float64` digabung dengan `handle_outliers` lewat helper `_perlu_float_nullable`.
+  - `convert_type` int: helper `_ke_int` membaca bilangan bulat langsung tanpa lewat float, sehingga angka besar tetap presisi; nilai di luar int64 menjadi NA dan dihitung gagal.
+  - `convert_type` datetime: angka diubah ke teks lebih dulu (`20261127` → 27 Nov 2026); serial Excel `45000` dihitung gagal.
+
+  Docstring `impute` dan `convert_type` diperbarui. Hasil `python -m pytest tests`: 171 passed tanpa warning; 50.000 baris `convert_type` int 0,14 detik, datetime 0,07 detik.
+- **Hasil:** Berhasil
+- **Analisis error (jika ada):** satu tes buatan LLM sendiri salah: `"1.234.567.890.123.456.789"` dikira di luar rentang int64, padahal nilainya ±1,2 × 10¹⁸ (batas int64 ±9,2 × 10¹⁸). LLM memeriksa ulang, lalu mengganti contohnya dengan angka yang benar-benar di luar rentang, tanpa mengubah kode perbaikan.
+- **Modifikasi manual:** tidak ada
+- **Tindak lanjut:** PR `fix/berwyn-cleaner-self-review` ke `main` (terkait #19); temuan rendah Entri 27 dicatat untuk dikerjakan bila waktu cukup
+- **Commit terkait:** fede921 (HEAD -> fix/berwyn-cleaner-self-review) fix: handle Int64/boolean impute, large ints, and numeric dates in cleaner

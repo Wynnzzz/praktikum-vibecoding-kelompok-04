@@ -387,3 +387,94 @@ def test_handle_outliers_cap_int64_dari_convert_type():
     angka, _ = convert_type(df, "x", "int")
     hasil = handle_outliers(angka, "x", 0.5, 4.5, "cap")
     assert hasil["x"].tolist() == [1.0, 2.0, 3.0, 4.0, 4.5]
+
+
+# --- Perbaikan hasil self-review cleaner (risiko tinggi-sedang) ---
+
+
+def test_impute_mean_int64_nilai_pecahan_jadi_float64():
+    df = pd.DataFrame({"x": pd.array([1, 2, None, 4], dtype="Int64")})
+    hasil = impute(df, "x", "mean")
+    assert str(hasil["x"].dtype) == "Float64"
+    assert hasil.loc[2, "x"] == pytest.approx(7 / 3)
+    assert hasil["x"].isna().sum() == 0
+
+
+def test_impute_median_int64_nilai_bulat_tetap_int64():
+    df = pd.DataFrame({"x": pd.array([1, 2, None, 4], dtype="Int64")})
+    hasil = impute(df, "x", "median")
+    assert str(hasil["x"].dtype) == "Int64"
+    assert hasil["x"].tolist() == [1, 2, 2, 4]
+
+
+def test_impute_int64_dari_convert_type_lalu_mean():
+    df = pd.DataFrame({"x": ["1", "2", "", "4"]})
+    angka, _ = convert_type(df, "x", "int")
+    hasil = impute(angka, "x", "mean")
+    assert hasil.loc[2, "x"] == pytest.approx(7 / 3)
+
+
+@pytest.mark.parametrize("strategy", ["mean", "median"])
+def test_impute_mean_median_kolom_boolean_ditolak(strategy):
+    df = pd.DataFrame({"b": pd.array([True, False, None, True], dtype="boolean")})
+    with pytest.raises(ValueError, match="bukan numerik"):
+        impute(df, "b", strategy)
+
+
+def test_impute_mode_kolom_boolean_tetap_bisa():
+    df = pd.DataFrame({"b": pd.array([True, False, None, True], dtype="boolean")})
+    hasil = impute(df, "b", "mode")
+    assert hasil["b"].tolist() == [True, False, True, True]
+
+
+def test_convert_type_int_angka_besar_presisi_tetap():
+    df = pd.DataFrame(
+        {"x": ["12345678901234567", "1.234.567.890.123.456.789", "12.345.678.901.234.567.890"]}
+    )
+    hasil, n_gagal = convert_type(df, "x", "int")
+    assert hasil.loc[0, "x"] == 12345678901234567
+    assert hasil.loc[1, "x"] == 1234567890123456789
+    assert pd.isna(hasil.loc[2, "x"])  # > batas int64
+    assert n_gagal == 1
+
+
+def test_convert_type_int_di_luar_rentang_dihitung_gagal_bukan_error():
+    df = pd.DataFrame({"x": ["100000000000000000000", "-100000000000000000000", "7"]})
+    hasil, n_gagal = convert_type(df, "x", "int")
+    assert pd.isna(hasil.loc[0, "x"])
+    assert pd.isna(hasil.loc[1, "x"])
+    assert hasil.loc[2, "x"] == 7
+    assert n_gagal == 2
+
+
+def test_convert_type_int_kolom_int64_besar_tidak_lewat_float():
+    df = pd.DataFrame({"x": pd.Series([12345678901234567, 3], dtype="int64")})
+    hasil, n_gagal = convert_type(df, "x", "int")
+    assert hasil.loc[0, "x"] == 12345678901234567
+    assert n_gagal == 0
+
+
+def test_convert_type_int_teks_desimal_titik():
+    df = pd.DataFrame({"x": ["12.0", "1.5", "1e3"]})
+    hasil, n_gagal = convert_type(df, "x", "int")
+    assert hasil.loc[0, "x"] == 12
+    assert pd.isna(hasil.loc[1, "x"])
+    assert hasil.loc[2, "x"] == 1000
+    assert n_gagal == 1
+
+
+def test_convert_type_datetime_dari_angka_dibaca_sebagai_teks():
+    df = pd.DataFrame({"t": [20261127, 45000, "27/11/2026", None]}, dtype=object)
+    hasil, n_gagal = convert_type(df, "t", "datetime")
+    assert hasil.loc[0, "t"] == pd.Timestamp("2026-11-27")
+    assert pd.isna(hasil.loc[1, "t"])
+    assert hasil.loc[2, "t"] == pd.Timestamp("2026-11-27")
+    assert pd.isna(hasil.loc[3, "t"])
+    assert n_gagal == 1
+
+
+def test_convert_type_datetime_kolom_numerik_tidak_jadi_1970():
+    df = pd.DataFrame({"t": pd.Series([20261127, 20261128], dtype="int64")})
+    hasil, n_gagal = convert_type(df, "t", "datetime")
+    assert hasil["t"].tolist() == [pd.Timestamp("2026-11-27"), pd.Timestamp("2026-11-28")]
+    assert n_gagal == 0

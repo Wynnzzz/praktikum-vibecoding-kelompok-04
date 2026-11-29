@@ -7,9 +7,29 @@ import re
 
 import pandas as pd
 from pandas.api.extensions import ExtensionDtype
-from pandas.api.types import is_integer_dtype, is_numeric_dtype
+from pandas.api.types import is_bool_dtype, is_integer_dtype, is_numeric_dtype
 
 STRATEGI_IMPUTASI = ("mean", "median", "mode", "drop")
+
+INT64_MIN = -(2**63)
+INT64_MAX = 2**63 - 1
+
+
+def _perlu_float_nullable(seri: pd.Series, *nilai: object) -> bool:
+    """True jika ``seri`` bertipe integer nullable dan ada ``nilai`` pecahan.
+
+    Kolom ``Int64`` tidak bisa menyimpan nilai pecahan, sehingga perlu diubah
+    ke ``Float64`` sebelum diisi (``fillna``) atau dipotong (``clip``).
+    """
+    if not (is_integer_dtype(seri) and isinstance(seri.dtype, ExtensionDtype)):
+        return False
+    for n in nilai:
+        if pd.isna(n):
+            continue
+        angka = float(n)
+        if math.isfinite(angka) and not angka.is_integer():
+            return True
+    return False
 
 
 def impute(df: pd.DataFrame, col: str, strategy: str) -> pd.DataFrame:
@@ -18,15 +38,16 @@ def impute(df: pd.DataFrame, col: str, strategy: str) -> pd.DataFrame:
     Args:
         df: DataFrame sumber. Tidak diubah.
         col: Nama kolom yang diimputasi.
-        strategy: "mean" atau "median" (khusus kolom numerik), "mode"
-            (semua tipe), atau "drop" (hapus baris yang kosong di kolom ini).
-            Nilai ±inf diabaikan saat menghitung mean/median, sama seperti
-            profiler; nilai inf yang sudah ada tidak diubah.
+        strategy: "mean" atau "median" (khusus kolom numerik, bukan bool),
+            "mode" (semua tipe), atau "drop" (hapus baris yang kosong di
+            kolom ini). Nilai ±inf diabaikan saat menghitung mean/median,
+            sama seperti profiler; nilai inf yang sudah ada tidak diubah.
 
     Returns:
         DataFrame baru hasil imputasi. Untuk "drop", indeks di-reset.
         Untuk "mode" pada kolom tanpa modus (semua NaN), dikembalikan
-        salinan tanpa perubahan.
+        salinan tanpa perubahan. Kolom ``Int64`` yang diisi mean/median
+        pecahan diubah menjadi ``Float64``.
 
     Raises:
         KeyError: Kolom tidak ada di DataFrame.
@@ -46,18 +67,22 @@ def impute(df: pd.DataFrame, col: str, strategy: str) -> pd.DataFrame:
     if strategy == "drop":
         return hasil.dropna(subset=[col]).reset_index(drop=True)
 
+    seri = hasil[col]
     if strategy in ("mean", "median"):
-        if not is_numeric_dtype(hasil[col]):
+        if not is_numeric_dtype(seri) or is_bool_dtype(seri):
             raise ValueError(f"Kolom '{col}' bukan numerik, gunakan modus")
-        terhingga = hasil[col].replace([math.inf, -math.inf], math.nan)
+        terhingga = seri.replace([math.inf, -math.inf], math.nan)
         nilai = terhingga.mean() if strategy == "mean" else terhingga.median()
+        if _perlu_float_nullable(seri, nilai):
+            # Int64 nullable tidak bisa menampung nilai pengisi pecahan.
+            seri = seri.astype("Float64")
     else:
-        modus = hasil[col].mode(dropna=True)
+        modus = seri.mode(dropna=True)
         if modus.empty:
             return hasil
         nilai = modus.iloc[0]
 
-    hasil[col] = hasil[col].fillna(nilai)
+    hasil[col] = seri.fillna(nilai)
     return hasil
 
 def drop_duplicates(
@@ -141,10 +166,7 @@ def handle_outliers(
         return hasil[~di_luar].reset_index(drop=True)
 
     seri = hasil[col]
-    batas_pecahan = any(
-        math.isfinite(float(b)) and not float(b).is_integer() for b in (lower, upper)
-    )
-    if batas_pecahan and is_integer_dtype(seri) and isinstance(seri.dtype, ExtensionDtype):
+    if _perlu_float_nullable(seri, lower, upper):
         # Int64 nullable tidak bisa menampung nilai pecahan hasil clip.
         seri = seri.astype("Float64")
     hasil[col] = seri.clip(lower=lower, upper=upper)
@@ -234,6 +256,48 @@ def _ke_float(nilai: object) -> float:
     return hasil if math.isfinite(hasil) else float("nan")
 
 
+def _ke_int(nilai: object) -> int | None:
+    """Mengubah satu nilai menjadi bilangan bulat tanpa lewat float.
+
+    Bilangan bulat besar tetap presisi ("12345678901234567" tidak dibulatkan).
+    Mengembalikan ``None`` (gagal) bila nilai berpecahan, bukan angka, tidak
+    terhingga, atau di luar rentang int64.
+    """
+    if isinstance(nilai, bool):
+        return None
+    if isinstance(nilai, int):
+        bulat = nilai
+    elif isinstance(nilai, float):
+        if not math.isfinite(nilai) or not nilai.is_integer():
+            return None
+        bulat = int(nilai)
+    else:
+        teks = str(nilai).strip()
+        if _POLA_ANGKA_ID.match(teks):
+            bagian_bulat, _, pecahan = teks.replace(".", "").partition(",")
+            if pecahan.strip("0"):
+                return None
+            bulat = int(bagian_bulat)
+        else:
+            try:
+                bulat = int(teks)
+            except ValueError:
+                angka = _ke_float(teks)
+                if not math.isfinite(angka) or not angka.is_integer():
+                    return None
+                bulat = int(angka)
+    return bulat if INT64_MIN <= bulat <= INT64_MAX else None
+
+
+def _siapkan_tanggal(nilai: object) -> object:
+    """Mengubah angka menjadi teks agar ``20261127`` tidak dibaca sebagai epoch."""
+    if isinstance(nilai, bool):
+        return None
+    if isinstance(nilai, (int, float)):
+        return _ke_teks(nilai)
+    return nilai
+
+
 def convert_type(
     df: pd.DataFrame, col: str, target: str
 ) -> tuple[pd.DataFrame, int]:
@@ -248,10 +312,13 @@ def convert_type(
         col: Nama kolom yang dikonversi.
         target: "int", "float", "datetime", atau "str".
             - "float": format Indonesia ("1.234,5" -> 1234.5), lalu angka biasa.
-            - "int": seperti "float", lalu dtype "Int64"; nilai berpecahan
-              (mis. 3,75) dihitung gagal.
+            - "int": dtype "Int64", dibaca langsung sebagai bilangan bulat
+              (tanpa lewat float) agar angka besar tetap presisi; nilai
+              berpecahan (mis. 3,75) atau di luar rentang int64 dihitung gagal.
             - "datetime": ``pd.to_datetime(errors="coerce", dayfirst=True,
               format="mixed")`` agar format tanggal campuran tetap terbaca.
+              Angka dibaca sebagai teks (``20261127`` -> 27 Nov 2026), bukan
+              detik/nanodetik sejak 1970.
             - "str": teks; float bulat ditulis tanpa ``.0``, NaN tetap NaN.
 
     Returns:
@@ -281,19 +348,19 @@ def convert_type(
         return hasil, 0
 
     if target == "datetime":
-        baru = pd.to_datetime(
-            seri.where(terisi), errors="coerce", dayfirst=True, format="mixed"
+        teks_tanggal = seri.where(terisi).map(
+            lambda v: _siapkan_tanggal(v) if not _kosong(v) else None
         )
+        baru = pd.to_datetime(
+            teks_tanggal, errors="coerce", dayfirst=True, format="mixed"
+        )
+    elif target == "int":
+        bulat = [_ke_int(v) if t else None for v, t in zip(seri, terisi)]
+        baru = pd.Series(pd.array(bulat, dtype="Int64"), index=seri.index)
     else:
-        angka = seri.where(terisi).map(
+        baru = seri.where(terisi).map(
             lambda v: _ke_float(v) if not _kosong(v) else float("nan")
         ).astype(float)
-        if target == "int":
-            pecahan = angka.notna() & (angka % 1 != 0)
-            angka = angka.mask(pecahan)
-            baru = angka.astype("Int64")
-        else:
-            baru = angka
 
     n_gagal = int((terisi & baru.isna()).sum())
     hasil[col] = baru
