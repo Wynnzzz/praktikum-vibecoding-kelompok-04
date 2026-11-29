@@ -18,6 +18,9 @@
 | 13 | 28 Nov 2026 | Marshaniswah | Gemini 4 Neon | Memperbaiki PR #37 (`history.py` panggil `src.cleaner` asli + normalisasi numpy + konflik log) | [lihat #13](#entri-13) | `to_pandas_script()` memanggil fungsi asli `src.cleaner`, normalisasi scalar numpy, seluruh `fake_*` diganti tes cleaner asli + regresi (89/89 lulus) | Berhasil | Push ke `feat/marsha-history`, minta review ulang di PR #37 |
 | 14 | 28 Nov 2026 | Marshaniswah | Gemini 4 Neon | Memperbaiki regresi key threshold outlier & deskripsi PR #38 | [lihat #14](#entri-14) | Key `number_input` diubah memakai nama metode (`_{metode}`), terverifikasi `AppTest` 1.5 ↔ 3.0 dan `pytest` 89/89 lulus; deskripsi PR #38 dilengkapi | Berhasil | Push ke `fix/marsha-app-self-review`, minta review ulang Berwyn di PR #38 |
 | 15 | 28 Nov 2026 | Marshaniswah | Gemini 4 Neon | Integrasi Tahap 1 Issue #17: hubungkan `loader`, `cleaner`, `history` asli ke `app.py` | [lihat #15](#entri-15) | Stub loader/cleaner/history dihapus & diganti modul asli (`src/loader.py`, `src/history.py`, `src/cleaner.py`), error UI + `last_failed_count` aktif; `AppTest` 8 skenario & `pytest` 89/89 lulus | Berhasil | Push `feat/marsha-ui`, buka PR Tahap 1 (review Berwyn); tunggu `profiler` & `compare` untuk Tahap 2 (#17) |
+| 16 | 29 Nov 2026 | Naufal | Claude Sonnet 5.5 | Menyusun spesifikasi teknis & rencana implementasi 6 issue (#4, #12–#16) | [lihat #16](#entri-16) | Dokumen spesifikasi teknis lengkap (kontrak, edge case pandas 3 & z-score `n<=10`, desain fixture & dataset, urutan branch) | Berhasil | Konfirmasi keputusan desain & mulai dari `#16` |
+| 17 | 29 Nov 2026 | Naufal | Gemini 4 Neon | Mengimplementasikan `tests/conftest.py` (7 fixture DataFrame kotor kecil, #16) | [lihat #17](#entri-17) | 7 fixture deterministik + docstring hitungan manual; 89/89 tes existing lulus & angka manual terverifikasi | Berhasil | Tambah unit test khusus `conftest.py` sebelum commit |
+| 18 | 29 Nov 2026 | Naufal | Gemini 4 Neon | Review objectives/I-O & buat unit test `tests/test_conftest.py` (normal, edge, failed, isolasi) | [lihat #18](#entri-18) | 12 tes di `tests/test_conftest.py` lulus; total `pytest` 101/101 lulus | Berhasil | Commit `tests/conftest.py` & `tests/test_conftest.py`, buka PR `#16` |
 
 ## Detail
 
@@ -731,5 +734,72 @@
 - **Modifikasi manual:** tidak ada perubahan tambahan setelah uji `AppTest`, `pytest`, dan uji langsung di browser.
 - **Tindak lanjut:** commit `PROMPT_LOG.md`, push `feat/marsha-ui`, buka PR Tahap 1 ke `main` (tanpa `Closes #17`; reviewer: Berwyn), lalu lanjut Integrasi Tahap 2 setelah `src/profiler.py` & `src/compare.py` ter-merge.
 - **Commit terkait:** `adeb29c` feat: integrate loader, cleaner, and history into streamlit ui
+
+### Entri 16
+- **Tanggal:** 29 Nov 2026, 09.12 WIB
+- **Anggota:** Naufal
+- **Alat LLM:** Claude Sonnet 5.5
+- **Teknik:** Role prompting, Context setting
+- **Tujuan prompt:** Menyusun spesifikasi teknis dan rencana implementasi lengkap untuk 6 issue aktif Naufal (#4, #12, #13, #14, #15, #16) berdasarkan `SPEC.md`, rencana proyek, dan kondisi kode repo aktual
+- **Prompt lengkap:**
+  ```
+  kamu adalah expert software engineer/architect. aku Naufal.
+  berikut spesifikasi programnya (kelompok kami dapat task 3): @[Spesifikasi Tugas Praktikum Prompt Engineering.pdf]
+  berikut file rencana proyek dan pembagian tugasnya: @[Rencana Proyek Praktikum Vibe Coding – Asisten Pembersihan Data (Topik 3) (1).pdf]
+  berikut keseluruhan issues yang di-assign ke aku: (#4, #12, #13, #14, #15, #16, #18, #19, #23, #24)
+  berikut issues yang perlu aku kerjakan sekarang: (#4, #12, #13, #14, #15, #16)
+
+  aku perlu complete technical documents specifications berupa plan untuk issues yang perlu aku kerjakan sekarang. pelajari repo ini untuk menghasilkan technical document specification yang sesuai
+
+  konfirmasi jika ada yang belum jelas atau perlu ditanyakan. GO!
+  ```
+- **Ringkasan respons:** LLM mengaudit repo aktual (`SPEC.md`, `app.py`, `src/loader.py`, `src/cleaner.py`, `tests/test_cleaner.py`, dan versi `pandas 3.1.1`) lalu menyusun spesifikasi teknis lengkap mencakup kontrak fungsi, algoritma & edge case (`bool` diperlakukan non-numerik, batas matematis z-score `|z|>3` pada `n<=10`, tipe `str` di pandas 3), desain 7 fixture, desain dataset kotor 300 & 50.000 baris, urutan branch, serta 8 pertanyaan konfirmasi.
+- **Hasil:** Berhasil
+- **Analisis error (jika ada):** tidak ada error; terdeteksi lebih awal sebelum menulis kode bahwa pada `n <= 10` nilai `|z|` maksimum adalah `(n-1)/sqrt(n) <= 2.84`, sehingga fixture z-score harus berukuran `n >= 12` (dipilih `n=20`).
+- **Modifikasi manual:** konfirmasi penggunaan `compare_summary` sebagai fungsi pendamping `compare_reports`, pemilihan dataset `titanic.csv`, `ddof=1` untuk z-score, dan penamaan branch per task (`feat/naufal-profile-columns`, `feat/naufal-detect-outliers`).
+- **Tindak lanjut:** mulai implementasi bertahap dari Issue #16 (`tests/conftest.py`).
+- **Commit terkait:** *(dokumen perencanaan internal; implementasi di Entri 17–18)*
+
+### Entri 17
+- **Tanggal:** 29 Nov 2026, 10.08 WIB
+- **Anggota:** Naufal
+- **Alat LLM:** Gemini 4 Neon
+- **Teknik:** Role prompting, Context setting
+- **Tujuan prompt:** Mengimplementasikan `tests/conftest.py` (Issue #16) berisi fixture DataFrame kotor kecil untuk pengujian `profiler.py` dan `compare.py`
+- **Prompt lengkap:**
+  ```
+  sudah di branch test/naufal-conftest.
+
+  anda adalah expert software engineer.
+  mulai implementasinya
+  ```
+- **Ringkasan respons:** LLM membuat `tests/conftest.py` dengan 7 fixture (`df_kotor_kecil`, `df_duplikat_kecil`, `df_outlier_kecil`, `df_outlier_zscore`, `df_konstan`, `df_semua_nan`, `df_campuran`) lengkap dengan acuan hitungan manual di docstring, memverifikasi kecocokan angka manual lewat Python, dan memastikan `python -m pytest -q` lulus 89/89.
+- **Hasil:** Berhasil
+- **Analisis error (jika ada):** tidak ada error.
+- **Modifikasi manual:** belum ada; dilanjutkan ke pembuatan unit test khusus `conftest.py` pada Entri 18 sebelum commit.
+- **Tindak lanjut:** review objectives serta buat unit test normal, edge, dan negative case untuk `tests/conftest.py`.
+- **Commit terkait:** *(digabung dengan Entri 18 di branch `test/naufal-conftest`)*
+
+### Entri 18
+- **Tanggal:** 29 Nov 2026, 10.12 WIB
+- **Anggota:** Naufal
+- **Alat LLM:** Gemini 4 Neon
+- **Teknik:** Chain of thought, Constraint prompting, Self-review
+- **Tujuan prompt:** Mereview ulang objectives, input/output, dan membuat unit test lengkap (`tests/test_conftest.py`) mencakup normal cases, edge cases, failed/guard cases, serta isolasi mutasi sebelum commit
+- **Prompt lengkap:**
+  ```
+  i need to test this feature dulu.
+  review lagi:
+  - apa objectivesnya (list semua)
+  - bagaimana input dan expected outputnya
+  - buat test case pada normal cases, edge cases, failed cases, dan kasus lain yang belum aku tulis di sini
+  - update atau buat script untuk melakukan unit test kode ini sebelum commit
+  ```
+- **Ringkasan respons:** LLM menyusun `tests/test_conftest.py` berisi 12 tes (verifikasi hitungan manual, duplikat NaN, IQR vs z-score `n=10` & `n=20`, kolom konstan `std=0`, semua `NaN`, tipe campuran `str`/`datetime64`/`Int64`, guard `KeyError`/`TypeError`, isolasi mutasi antar tes, dan AST check bebas `streamlit` serta bebas bentrok nama fixture `test_cleaner.py`). Seluruh 12 tes baru dan 101/101 total tes `pytest` lulus.
+- **Hasil:** Berhasil
+- **Analisis error (jika ada):** tidak ada error.
+- **Modifikasi manual:** peninjauan cakupan test case (normal, edge, failed/guard, isolasi) sebelum commit.
+- **Tindak lanjut:** commit `tests/conftest.py`, `tests/test_conftest.py`, dan `PROMPT_LOG.md`, push ke `test/naufal-conftest`, lalu buka PR `Closes #16`.
+- **Commit terkait:** *(isi hash commit setelah commit di `test/naufal-conftest`)*
 
 
