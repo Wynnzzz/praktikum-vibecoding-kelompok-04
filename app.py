@@ -14,7 +14,9 @@ from __future__ import annotations
 
 import base64
 import html
+import importlib
 import math
+import re
 from pathlib import Path
 from typing import Any
 
@@ -651,6 +653,70 @@ _OCEAN_THEME_CSS = """
     font-size: 0.8rem;
 }
 
+/* Kartu Rekomendasi Pembersihan AI (slot #25) */
+.kora-ai-card {
+    padding: 1.05rem 1.25rem;
+    margin: 0.75rem 0 0.85rem 0;
+    border-radius: 18px;
+    background: linear-gradient(135deg, #EEF6FC 0%, #FFFBF4 62%, #F5F0FC 100%);
+    border: 1.5px solid #C5DDF0;
+    box-shadow: 0 4px 14px rgba(23, 54, 79, 0.05);
+}
+
+.kora-ai-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin-bottom: 0.55rem;
+}
+
+.kora-ai-title {
+    font-size: 1rem;
+    font-weight: 700;
+    color: #17364F;
+}
+
+.kora-ai-badge {
+    display: inline-block;
+    padding: 0.18rem 0.65rem;
+    border-radius: 999px;
+    font-size: 0.74rem;
+    font-weight: 700;
+    background: #DCEEF9;
+    border: 1px solid #B3D7EE;
+    color: #1A4E6E;
+}
+
+.kora-ai-badge-llm {
+    background: #E8E2FA;
+    border-color: #C7B8F2;
+    color: #462D85;
+}
+
+.kora-ai-summary {
+    font-size: 0.9rem;
+    color: #2B506B;
+    margin-bottom: 0.65rem;
+    line-height: 1.45;
+}
+
+.kora-ai-item {
+    padding: 0.6rem 0.85rem;
+    margin-bottom: 0.45rem;
+    border-radius: 12px;
+    background: rgba(255, 255, 255, 0.86);
+    border: 1px solid #D6E7F2;
+    font-size: 0.87rem;
+    color: #1E425D;
+    line-height: 1.45;
+}
+
+.kora-ai-item strong {
+    color: #17364F;
+}
+
 /* Sidebar mini card & metrik */
 .kora-sidebar-card {
     display: flex;
@@ -1262,6 +1328,283 @@ def _render_visual_perbandingan(
     )
 
 
+def _rekomendasi_fallback_lokal(
+    laporan: pd.DataFrame,
+    n_rows: int,
+    n_duplicates: int,
+    inf_counts: dict[str, int],
+    notice: str,
+) -> dict[str, Any]:
+    """Menyusun saran pembersihan lokal dari ringkasan laporan kualitas (tanpa data mentah)."""
+    saran: list[dict[str, Any]] = []
+
+    if n_duplicates > 0:
+        saran.append(
+            {
+                "kolom": None,
+                "aksi": "drop_duplicates",
+                "rekomendasi": "Seluruh kolom",
+                "alasan": f"Terdapat {n_duplicates:,} baris duplikat dari {n_rows:,} baris.",
+            }
+        )
+
+    for col_inf, jml_inf in inf_counts.items():
+        saran.append(
+            {
+                "kolom": col_inf,
+                "aksi": "handle_outliers",
+                "rekomendasi": "Metode IQR — Potong ke Batas (Cap) atau Hapus (Remove)",
+                "alasan": f"Terdeteksi {jml_inf:,} nilai ±inf yang memengaruhi distribusi.",
+            }
+        )
+
+    if not laporan.empty:
+        kolom_kosong = laporan[laporan["n_missing"] > 0].sort_values(
+            by="pct_missing", ascending=False
+        )
+        for _, row in kolom_kosong.head(5).iterrows():
+            col_name = str(row["kolom"])
+            n_miss = int(row["n_missing"])
+            pct_miss = float(row["pct_missing"])
+            is_num = pd.notna(row["median"])
+            if pct_miss >= 50.0:
+                rekom = "Hapus Baris Kosong (Drop) atau tinjau sumber data"
+            elif is_num:
+                rekom = "Strategi: Nilai Tengah (Median)"
+            else:
+                rekom = "Strategi: Nilai Terbanyak (Mode)"
+            saran.append(
+                {
+                    "kolom": col_name,
+                    "aksi": "impute",
+                    "rekomendasi": rekom,
+                    "alasan": f"Memiliki {n_miss:,} nilai kosong ({pct_miss:.1f}%).",
+                }
+            )
+
+    if not saran:
+        ringkasan = (
+            "Ringkasan laporan kualitas tidak menunjukkan nilai kosong, duplikat, "
+            "maupun ±inf. Periksa diagram outlier atau konsistensi teks/tipe jika diperlukan."
+        )
+    else:
+        ringkasan = (
+            f"Ditemukan {len(saran)} prioritas pembersihan berdasarkan ringkasan "
+            f"laporan kualitas ({n_rows:,} baris × {len(laporan):,} kolom)."
+        )
+
+    return {
+        "source": "fallback",
+        "summary": ringkasan,
+        "suggestions": saran,
+        "markdown": None,
+        "notice": notice,
+    }
+
+
+_POLA_RAHASIA = re.compile(
+    r"(?i)((?:api[_-]?key|key|token)\s*[=:]\s*|bearer\s+)([^\s&\"'`,;]+)"
+)
+
+
+def _ringkas_error_aman(err: Exception, maks_karakter: int = 160) -> str:
+    """Meringkas pesan error secara aman tanpa membocorkan token/API key di URL/header."""
+    teks = _POLA_RAHASIA.sub(r"\1[REDACTED]", str(err)).strip()
+    teks = " ".join(teks.split())
+    if len(teks) > maks_karakter:
+        return teks[: maks_karakter - 1] + "…"
+    return teks or type(err).__name__
+
+
+def _normalisasi_daftar_saran(raw: Any) -> list[Any]:
+    """Menormalisasi field ``suggestions`` agar aman bila LLM mengembalikan str/tuple/tipe tak terduga."""
+    if raw is None:
+        return []
+    if isinstance(raw, list):
+        return raw
+    if isinstance(raw, tuple):
+        return list(raw)
+    if isinstance(raw, str):
+        teks = raw.strip()
+        return [teks] if teks else []
+    return []
+
+
+def _minta_rekomendasi_ai(
+    laporan: pd.DataFrame,
+    n_rows: int,
+    n_duplicates: int,
+    inf_counts: dict[str, int],
+) -> dict[str, Any]:
+    """Memanggil ``src.llm_suggest.suggest_cleaning`` jika tersedia, atau fallback aman.
+
+    Hanya meneruskan ringkasan laporan kualitas (``profile_columns``, jumlah baris,
+    duplikat, dan ``±inf``) — tidak pernah mengirim data mentah.
+    """
+    try:
+        modul = importlib.import_module("src.llm_suggest")
+        fn = getattr(modul, "suggest_cleaning", None)
+    except ModuleNotFoundError as err:
+        if err.name in ("src.llm_suggest", "src"):
+            pesan_notice = (
+                "Modul LLM (src/llm_suggest.py — Issue #25) belum terpasang; "
+                "menampilkan rekomendasi lokal berbasis ringkasan laporan kualitas."
+            )
+        else:
+            pesan_notice = (
+                f"Dependensi modul LLM belum terpasang ({err.name}); "
+                "menampilkan rekomendasi lokal."
+            )
+        return _rekomendasi_fallback_lokal(
+            laporan, n_rows, n_duplicates, inf_counts, notice=pesan_notice
+        )
+    except Exception as err:
+        return _rekomendasi_fallback_lokal(
+            laporan,
+            n_rows,
+            n_duplicates,
+            inf_counts,
+            notice=f"Gagal memuat modul LLM ({_ringkas_error_aman(err)}); menampilkan rekomendasi lokal.",
+        )
+
+    if not callable(fn):
+        return _rekomendasi_fallback_lokal(
+            laporan,
+            n_rows,
+            n_duplicates,
+            inf_counts,
+            notice=(
+                "Fungsi suggest_cleaning belum tersedia di src/llm_suggest.py; "
+                "menampilkan rekomendasi lokal."
+            ),
+        )
+
+    try:
+        hasil = fn(
+            laporan.copy(),
+            n_rows=n_rows,
+            n_duplicates=n_duplicates,
+            inf_counts=dict(inf_counts),
+        )
+    except Exception as err:
+        return _rekomendasi_fallback_lokal(
+            laporan,
+            n_rows,
+            n_duplicates,
+            inf_counts,
+            notice=(
+                f"Layanan LLM tidak dapat dihubungi ({_ringkas_error_aman(err)}); "
+                "menampilkan rekomendasi lokal."
+            ),
+        )
+
+    if isinstance(hasil, str):
+        teks_md = hasil.strip()
+        if not teks_md:
+            return _rekomendasi_fallback_lokal(
+                laporan,
+                n_rows,
+                n_duplicates,
+                inf_counts,
+                notice="Respons LLM kosong; menampilkan rekomendasi lokal berbasis ringkasan laporan kualitas.",
+            )
+        return {
+            "source": "llm",
+            "summary": "",
+            "suggestions": [],
+            "markdown": teks_md,
+            "notice": None,
+        }
+    if isinstance(hasil, dict):
+        sumber_raw = str(hasil.get("source", "llm")).strip().lower()
+        sumber = "llm" if sumber_raw == "llm" else "fallback"
+        summary = str(hasil.get("summary") or "").strip()
+        suggestions = _normalisasi_daftar_saran(hasil.get("suggestions"))
+        md_val = hasil.get("markdown")
+        md_clean = md_val.strip() if isinstance(md_val, str) and md_val.strip() else None
+        notice_val = hasil.get("notice")
+        notice_clean = str(notice_val).strip() if notice_val else None
+
+        if not summary and not suggestions and not md_clean and not notice_clean:
+            return _rekomendasi_fallback_lokal(
+                laporan,
+                n_rows,
+                n_duplicates,
+                inf_counts,
+                notice="Respons LLM kosong; menampilkan rekomendasi lokal berbasis ringkasan laporan kualitas.",
+            )
+        return {
+            "source": sumber,
+            "summary": summary,
+            "suggestions": suggestions,
+            "markdown": md_clean,
+            "notice": notice_clean,
+        }
+    return _rekomendasi_fallback_lokal(
+        laporan,
+        n_rows,
+        n_duplicates,
+        inf_counts,
+        notice="Format respons modul LLM tidak dikenali; menampilkan rekomendasi lokal.",
+    )
+
+
+def _render_hasil_rekomendasi_ai(hasil: dict[str, Any]) -> None:
+    """Merender kartu hasil rekomendasi pembersihan (LLM atau fallback lokal)."""
+    sumber = hasil.get("source", "fallback")
+    badge_cls = "kora-ai-badge kora-ai-badge-llm" if sumber == "llm" else "kora-ai-badge"
+    badge_txt = "Saran LLM Aktif" if sumber == "llm" else "Mode Fallback Lokal"
+
+    summary = str(hasil.get("summary") or "").strip()
+    summary_html = (
+        f'<div class="kora-ai-summary">{html.escape(summary)}</div>' if summary else ""
+    )
+
+    items_html: list[str] = []
+    for idx, item in enumerate(hasil.get("suggestions") or [], start=1):
+        if not isinstance(item, dict):
+            items_html.append(
+                f'<div class="kora-ai-item"><strong>{idx}.</strong> {html.escape(str(item))}</div>'
+            )
+            continue
+        aksi_raw = str(item.get("aksi", ""))
+        aksi_lbl = _LABEL_AKSI.get(aksi_raw, aksi_raw) if aksi_raw else "Rekomendasi"
+        kolom_val = item.get("kolom")
+        kolom_txt = (
+            f" pada kolom <code>{html.escape(str(kolom_val))}</code>"
+            if kolom_val not in (None, "", "(semua)")
+            else ""
+        )
+        rekom_txt = str(item.get("rekomendasi") or "").strip()
+        alasan_txt = str(item.get("alasan") or "").strip()
+        baris = f"<strong>{idx}. {html.escape(aksi_lbl)}</strong>{kolom_txt}"
+        if rekom_txt:
+            baris += f" — {html.escape(rekom_txt)}"
+        if alasan_txt:
+            baris += f"<br/><span style='color:#446782;'>Alasan: {html.escape(alasan_txt)}</span>"
+        items_html.append(f'<div class="kora-ai-item">{baris}</div>')
+
+    st.markdown(
+        f'<div class="kora-ai-card">'
+        f'<div class="kora-ai-head">'
+        f'<div class="kora-ai-title">Rekomendasi Pembersihan dari Kora AI</div>'
+        f'<span class="{badge_cls}">{html.escape(badge_txt)}</span>'
+        f"</div>"
+        f"{summary_html}"
+        f'{"".join(items_html)}'
+        f"</div>",
+        unsafe_allow_html=True,
+    )
+
+    md_text = hasil.get("markdown")
+    if isinstance(md_text, str) and md_text.strip():
+        st.markdown(md_text.strip())
+
+    notice = hasil.get("notice")
+    if notice:
+        st.info(str(notice))
+
+
 # =============================================================================
 # HELPER CACHE, FILTER KOLOM, & STATE
 # =============================================================================
@@ -1396,6 +1739,7 @@ def _init_session_state() -> None:
         "upload_info": None,
         "last_info": None,
         "last_warning": None,
+        "ai_suggestion": None,
     }
     for key, val in defaults.items():
         if key not in st.session_state:
@@ -1412,6 +1756,7 @@ def _reset_dataset_state() -> None:
     st.session_state["upload_info"] = None
     st.session_state["last_info"] = None
     st.session_state["last_warning"] = None
+    st.session_state["ai_suggestion"] = None
 
 
 # =============================================================================
@@ -1526,6 +1871,7 @@ def main() -> None:
             st.session_state["upload_info"] = info_sheet
             st.session_state["last_info"] = None
             st.session_state["last_warning"] = None
+            st.session_state["ai_suggestion"] = None
 
     if st.session_state["df_current"] is None:
         _render_welcome_storybook(hero_slot)
@@ -1644,6 +1990,32 @@ def main() -> None:
                     st.dataframe(
                         df_current.loc[mask].head(PREVIEW_DIFF_ROWS), width="stretch"
                     )
+
+    # -------------------------------------------------------------------------
+    # Saran Pembersihan AI (Opsional #25 — plug-and-play ke src/llm_suggest.py)
+    # -------------------------------------------------------------------------
+    c_ai_btn, c_ai_note = st.columns([2, 3])
+    with c_ai_btn:
+        if st.button(
+            "Minta Rekomendasi Pembersihan AI",
+            key="btn_ai_suggest",
+            width="stretch",
+        ):
+            with st.spinner("Kora sedang menyusun rekomendasi pembersihan..."):
+                st.session_state["ai_suggestion"] = _minta_rekomendasi_ai(
+                    laporan_sekarang,
+                    n_rows=len(df_current),
+                    n_duplicates=n_duplikat_kini,
+                    inf_counts=inf_counts,
+                )
+    with c_ai_note:
+        st.caption(
+            "Privasi aman: hanya mengirim ringkasan laporan kualitas "
+            "(bukan data mentah). Otomatis memakai fallback bila API key belum diatur."
+        )
+
+    if st.session_state["ai_suggestion"] is not None:
+        _render_hasil_rekomendasi_ai(st.session_state["ai_suggestion"])
 
     # -------------------------------------------------------------------------
     # Bagian 3: Pilih Kolom & Aksi Pembersihan (F4 — src/cleaner.py via History)
@@ -1833,6 +2205,7 @@ def main() -> None:
             st.session_state["df_current"] = df_sesudah
             st.session_state["last_info"] = pesan
             st.session_state["last_warning"] = peringatan
+            st.session_state["ai_suggestion"] = None
             st.rerun()
 
     if st.session_state["last_info"]:
@@ -1898,6 +2271,7 @@ def main() -> None:
                 st.session_state["df_prev"] = None
                 st.session_state["last_info"] = "Langkah terakhir berhasil dibatalkan."
                 st.session_state["last_warning"] = None
+                st.session_state["ai_suggestion"] = None
                 st.rerun()
             except IndexError as err:
                 st.warning(str(err))
