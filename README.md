@@ -47,6 +47,7 @@ Prasyarat: **Python 3.11+** dan **Git**.
 
 4. **(Opsional) Siapkan `.env` untuk fitur saran LLM:**
    Salin `.env.example` menjadi `.env` lalu isi `LLM_API_KEY`. Jangan pernah men-commit file `.env`.
+   `LLM_API_KEY` adalah API key Google AI Studio (aistudio.google.com), atau API key OpenRouter (openrouter.ai) bila `LLM_PROVIDER=openrouter`. `LLM_MODEL` opsional; kosong berarti `gemini-2.5-flash` (Google) atau `google/gemini-2.5-flash` (OpenRouter). Tanpa key, tombol "Minta Rekomendasi Pembersihan AI" tetap jalan dengan saran lokal (fallback).
 
 ## Cara Menjalankan
 

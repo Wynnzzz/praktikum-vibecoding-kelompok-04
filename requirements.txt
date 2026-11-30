@@ -6,3 +6,4 @@ pytest==9.2.0
 
 # Opsional (untuk fitur saran pembersihan dari LLM via .env)
 python-dotenv==1.2.4
+google-genai==3.6.1

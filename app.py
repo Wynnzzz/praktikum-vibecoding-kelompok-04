@@ -1435,11 +1435,13 @@ def _minta_rekomendasi_ai(
     n_rows: int,
     n_duplicates: int,
     inf_counts: dict[str, int],
+    df: pd.DataFrame | None = None,
 ) -> dict[str, Any]:
     """Memanggil ``src.llm_suggest.suggest_cleaning`` jika tersedia, atau fallback aman.
 
-    Hanya meneruskan ringkasan laporan kualitas (``profile_columns``, jumlah baris,
-    duplikat, dan ``±inf``) — tidak pernah mengirim data mentah.
+    Hanya ringkasan laporan kualitas (``profile_columns``, jumlah baris, duplikat,
+    dan ``±inf``) yang dikirim ke LLM. ``df`` dipakai lokal oleh modul untuk
+    menghitung metrik ringkasan tambahan, tidak pernah dikirim mentah.
     """
     try:
         modul = importlib.import_module("src.llm_suggest")
@@ -1485,6 +1487,7 @@ def _minta_rekomendasi_ai(
             n_rows=n_rows,
             n_duplicates=n_duplicates,
             inf_counts=dict(inf_counts),
+            df=df.copy() if df is not None else None,
         )
     except Exception as err:
         return _rekomendasi_fallback_lokal(
@@ -1549,8 +1552,114 @@ def _minta_rekomendasi_ai(
     )
 
 
-def _render_hasil_rekomendasi_ai(hasil: dict[str, Any]) -> None:
-    """Merender kartu hasil rekomendasi pembersihan (LLM atau fallback lokal)."""
+def _pesan_hasil_langkah(
+    step: Step, n_sebelum: int, n_sesudah: int, n_gagal: int | None
+) -> tuple[str, str | None]:
+    """Menyusun pesan sukses (dan peringatan konversi) setelah satu langkah diterapkan."""
+    label_aksi_tampil = _LABEL_AKSI.get(step.action, step.action)
+    pesan = (
+        f"Aksi '{label_aksi_tampil}' berhasil diterapkan "
+        f"(baris: {n_sebelum:,} → {n_sesudah:,})."
+    )
+    peringatan: str | None = None
+    if step.action == "convert_type":
+        target = str(step.params.get("target"))
+        label_tipe = _LABEL_TIPE_KONVERSI.get(target, target)
+        if n_gagal:
+            peringatan = (
+                f"Konversi tipe '{label_tipe}' pada kolom '{step.column}': "
+                f"{n_gagal:,} nilai gagal dikonversi dan diubah menjadi kosong."
+            )
+        else:
+            pesan += " Seluruh nilai terisi berhasil dikonversi (0 gagal)."
+    return pesan, peringatan
+
+
+def _langkah_dari_saran(item: Any, df: pd.DataFrame) -> Step:
+    """Mengubah satu saran LLM (yang sudah divalidasi modul) menjadi ``Step``.
+
+    Batas outlier tidak pernah diambil dari LLM: dihitung ulang dengan
+    ``detect_outliers`` (IQR, ambang 1,5) pada data saat tombol diklik.
+    """
+    if not isinstance(item, dict):
+        raise ValueError("Saran ini tidak dapat diterapkan otomatis.")
+    aksi = item.get("aksi")
+    parameter = item.get("parameter")
+    if aksi not in _LABEL_AKSI or not isinstance(parameter, dict):
+        raise ValueError("Saran ini tidak memiliki parameter yang dapat diterapkan.")
+    if aksi == "drop_duplicates":
+        return Step(action=aksi, column=None, params={"subset": None})
+
+    kolom_teks = str(item.get("kolom"))
+    cocok = [c for c in df.columns if str(c) == kolom_teks]
+    if not cocok:
+        raise ValueError(f"Kolom '{kolom_teks}' tidak ditemukan di data saat ini.")
+    kolom = cocok[0]
+    params = dict(parameter)
+    if aksi == "handle_outliers":
+        _, lower, upper = detect_outliers(df, kolom, method="iqr", threshold=1.5)
+        if not (math.isfinite(lower) and math.isfinite(upper)):
+            raise ValueError(
+                f"Batas outlier kolom '{kolom_teks}' tidak dapat dihitung "
+                "(kolom tidak memiliki nilai terhingga)."
+            )
+        params["lower"] = float(lower)
+        params["upper"] = float(upper)
+    return Step(action=aksi, column=kolom, params=params)
+
+
+def _terapkan_saran_ai(idx: int, item: Any, df_current: pd.DataFrame) -> str | None:
+    """Menerapkan satu saran lewat ``History`` (masuk log, bisa Undo & diekspor).
+
+    Mengembalikan pesan error bila gagal; bila berhasil, state diperbarui lalu rerun.
+    """
+    try:
+        step = _langkah_dari_saran(item, df_current)
+        df_sesudah = st.session_state["history"].apply(df_current, step)
+    except (ValueError, KeyError, TypeError, NotImplementedError) as err:
+        # Jangan biarkan pesan sukses langkah sebelumnya tampil bersama error ini.
+        st.session_state["last_info"] = None
+        st.session_state["last_warning"] = None
+        return _format_error(err)
+
+    pesan, peringatan = _pesan_hasil_langkah(
+        step,
+        len(df_current),
+        len(df_sesudah),
+        st.session_state["history"].last_failed_count,
+    )
+    hasil_lama = st.session_state.get("ai_suggestion") or {}
+    sisa = [
+        s for i, s in enumerate(hasil_lama.get("suggestions") or [], start=1) if i != idx
+    ]
+    st.session_state["df_prev"] = df_current.copy()
+    st.session_state["df_current"] = df_sesudah
+    st.session_state["last_info"] = f"Saran Kora AI diterapkan. {pesan}"
+    st.session_state["last_warning"] = peringatan
+    st.session_state["ai_suggestion"] = (
+        {
+            **hasil_lama,
+            "suggestions": sisa,
+            "notice": (
+                "Data sudah berubah sejak saran dibuat. Saran yang tersisa tetap bisa "
+                "diterapkan, atau minta rekomendasi ulang agar sesuai data terbaru."
+            ),
+        }
+        if sisa
+        else None
+    )
+    st.rerun()
+    return None
+
+
+def _render_hasil_rekomendasi_ai(
+    hasil: dict[str, Any], df_current: pd.DataFrame | None = None
+) -> None:
+    """Merender kartu hasil rekomendasi pembersihan (LLM atau fallback lokal).
+
+    Saran dari LLM yang memiliki ``parameter`` mendapat tombol "Terapkan".
+    Saran fallback lokal hanya ditampilkan (tidak punya parameter pasti).
+    """
     sumber = hasil.get("source", "fallback")
     badge_cls = "kora-ai-badge kora-ai-badge-llm" if sumber == "llm" else "kora-ai-badge"
     badge_txt = "Saran LLM Aktif" if sumber == "llm" else "Mode Fallback Lokal"
@@ -1560,11 +1669,22 @@ def _render_hasil_rekomendasi_ai(hasil: dict[str, Any]) -> None:
         f'<div class="kora-ai-summary">{html.escape(summary)}</div>' if summary else ""
     )
 
-    items_html: list[str] = []
+    st.markdown(
+        f'<div class="kora-ai-card">'
+        f'<div class="kora-ai-head">'
+        f'<div class="kora-ai-title">Rekomendasi Pembersihan dari Kora AI</div>'
+        f'<span class="{badge_cls}">{html.escape(badge_txt)}</span>'
+        f"</div>"
+        f"{summary_html}"
+        f"</div>",
+        unsafe_allow_html=True,
+    )
+
     for idx, item in enumerate(hasil.get("suggestions") or [], start=1):
         if not isinstance(item, dict):
-            items_html.append(
-                f'<div class="kora-ai-item"><strong>{idx}.</strong> {html.escape(str(item))}</div>'
+            st.markdown(
+                f'<div class="kora-ai-item"><strong>{idx}.</strong> {html.escape(str(item))}</div>',
+                unsafe_allow_html=True,
             )
             continue
         aksi_raw = str(item.get("aksi", ""))
@@ -1582,19 +1702,23 @@ def _render_hasil_rekomendasi_ai(hasil: dict[str, Any]) -> None:
             baris += f" — {html.escape(rekom_txt)}"
         if alasan_txt:
             baris += f"<br/><span style='color:#446782;'>Alasan: {html.escape(alasan_txt)}</span>"
-        items_html.append(f'<div class="kora-ai-item">{baris}</div>')
+        item_html = f'<div class="kora-ai-item">{baris}</div>'
 
-    st.markdown(
-        f'<div class="kora-ai-card">'
-        f'<div class="kora-ai-head">'
-        f'<div class="kora-ai-title">Rekomendasi Pembersihan dari Kora AI</div>'
-        f'<span class="{badge_cls}">{html.escape(badge_txt)}</span>'
-        f"</div>"
-        f"{summary_html}"
-        f'{"".join(items_html)}'
-        f"</div>",
-        unsafe_allow_html=True,
-    )
+        bisa_diterapkan = (
+            sumber == "llm"
+            and df_current is not None
+            and isinstance(item.get("parameter"), dict)
+        )
+        if not bisa_diterapkan:
+            st.markdown(item_html, unsafe_allow_html=True)
+            continue
+
+        c_isi, c_btn = st.columns([5, 1], vertical_alignment="center")
+        c_isi.markdown(item_html, unsafe_allow_html=True)
+        if c_btn.button("Terapkan", key=f"btn_ai_apply_{idx}", width="stretch"):
+            pesan_err = _terapkan_saran_ai(idx, item, df_current)
+            if pesan_err:
+                st.error(f"Saran {idx} belum dapat diterapkan: {pesan_err}")
 
     md_text = hasil.get("markdown")
     if isinstance(md_text, str) and md_text.strip():
@@ -2007,6 +2131,7 @@ def main() -> None:
                     n_rows=len(df_current),
                     n_duplicates=n_duplikat_kini,
                     inf_counts=inf_counts,
+                    df=df_current,
                 )
     with c_ai_note:
         st.caption(
@@ -2015,7 +2140,7 @@ def main() -> None:
         )
 
     if st.session_state["ai_suggestion"] is not None:
-        _render_hasil_rekomendasi_ai(st.session_state["ai_suggestion"])
+        _render_hasil_rekomendasi_ai(st.session_state["ai_suggestion"], df_current)
 
     # -------------------------------------------------------------------------
     # Bagian 3: Pilih Kolom & Aksi Pembersihan (F4 — src/cleaner.py via History)
@@ -2182,24 +2307,12 @@ def main() -> None:
             )
             st.error(pesan_err)
         else:
-            label_aksi_tampil = _LABEL_AKSI.get(aksi, aksi)
-            pesan = (
-                f"Aksi '{label_aksi_tampil}' berhasil diterapkan "
-                f"(baris: {len(df_sebelum):,} → {len(df_sesudah):,})."
+            pesan, peringatan = _pesan_hasil_langkah(
+                step,
+                len(df_sebelum),
+                len(df_sesudah),
+                st.session_state["history"].last_failed_count,
             )
-            peringatan: str | None = None
-            if aksi == "convert_type":
-                label_tipe = _LABEL_TIPE_KONVERSI.get(
-                    str(params["target"]), str(params["target"])
-                )
-                n_gagal = st.session_state["history"].last_failed_count or 0
-                if n_gagal > 0:
-                    peringatan = (
-                        f"Konversi tipe '{label_tipe}' pada kolom '{kolom_pilihan}': "
-                        f"{n_gagal:,} nilai gagal dikonversi dan diubah menjadi kosong."
-                    )
-                else:
-                    pesan += " Seluruh nilai terisi berhasil dikonversi (0 gagal)."
 
             st.session_state["df_prev"] = df_sebelum
             st.session_state["df_current"] = df_sesudah
