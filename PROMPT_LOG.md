@@ -41,6 +41,7 @@
 | 36 | 30 Nov 2026 | Berwyn | Claude (Opus 5.5) | Membuat `src/llm_suggest.py` + tes untuk saran LLM (#25) dan menyesuaikannya dengan slot UI PR #55 | [lihat #36](#entri-36) | `build_summary` (metrik `n_unique_normalized`, `pct_numeric_like`, `n_outliers`), `get_suggestions` via `google-genai`, `validate_suggestions`, dan `suggest_cleaning` sesuai kontrak `app.py`; `214` pytest lulus | Berhasil | Buka PR setelah #55 di-merge (`Closes #25`) |
 | 37 | 30 Nov 2026 | Berwyn | Claude (Opus 5.5) | Tombol "Terapkan" pada tiap saran Kora AI & route OpenRouter di `src/llm_suggest.py` (#25) | [lihat #37](#entri-37) | Saran LLM diterapkan lewat `History.apply` (masuk log, bisa Undo & diekspor; batas outlier dihitung ulang IQR); `LLM_PROVIDER` = `google`/`openrouter`, bug `LLM_MODEL` kosong diperbaiki; `221` pytest & `AppTest` lulus | Berhasil | Uji dengan key asli, sertakan di PR `llm_suggest` (`Closes #25`) |
 | 38 | 30 Nov 2026 | Berwyn | Claude (Opus 5.5) | Memperbaiki temuan review PR #56 (batas NaN, kolom/parameter null, kolom bernama angka, banner lama) | [lihat #38](#entri-38) | Normalisasi `kolom`/`parameter` null di `validate_suggestions`, `SYSTEM_PROMPT` menyebut `"(semua)"`, guard batas tak terhingga & reset banner di `app.py`, 11 tes regresi; `232` pytest & `AppTest` lulus | Berhasil | Push & minta review ulang Marshaniswah |
+| 39 | 29 Nov 2026 | Naufal | Gemini 4 Neon | Membuat dataset kotor kecil `dirty_sales_id.csv` (#4), `data/README.md`, & tes pengunci | [lihat #39](#entri-39) | CSV 300 baris (`;`, desimal `,`, 5 duplikat, 3 outlier IQR, 4 format tanggal, tipe campur `13` gagal) + `data/README.md` + 2 tes (`234/234` total lulus) | Berhasil | Commit `PROMPT_LOG.md`, push & buka PR `#4` |
 
 ## Detail
 
@@ -1467,4 +1468,22 @@
 - **Modifikasi manual:** tidak ada
 - **Tindak lanjut:** push ke `feat/berwyn-llm-suggest` lalu minta review ulang Marshaniswah di PR #56
 - **Commit terkait:** `30b5cea` fix: address PR #56 review (NaN outlier bounds, null kolom/parameter, numeric column names)
+
+### Entri 39
+- **Tanggal:** 29 Nov 2026, 16.44 WIB
+- **Anggota:** Naufal
+- **Alat LLM:** Gemini 4 Neon
+- **Teknik:** Context setting, Constraint prompting, Few-shot prompting
+- **Tujuan prompt:** Merancang dan membangkitkan dataset kotor kecil buatan kelompok `data/sample/dirty_sales_id.csv` (#4), mendokumentasikan kekotoran tertanam di `data/README.md`, dan menguncinya dengan unit test `tests/test_dataset_sample.py`
+- **Prompt lengkap:**
+  ```
+  dipisah aja kalau gitu. mulai dari task #4. buat steps dan plannya
+  (dilanjutkan: "sudah di branch yang benar. Generate!")
+  ```
+- **Ringkasan respons:** LLM membangkitkan `data/sample/dirty_sales_id.csv` (300 baris × 11 kolom, pemisah `;`, desimal `,`, ribuan `.`, UTF-8 dengan `"Café Latte"`, seed `4`), menyusun `data/README.md` berisi tabel acuan hitungan manual kekotoran tertanam, dan menambahkan 2 tes di `tests/test_dataset_sample.py` yang memverifikasi kecocokan pembacaan `load_file`, `count_duplicates == 5`, tepat `3` outlier IQR pada `jumlah`, `convert_type` `total_bayar -> float` (`13` gagal) & `tanggal -> datetime` (`0` gagal), serta `standardize_text` (`234/234` total `pytest` lulus).
+- **Hasil:** Berhasil
+- **Analisis error (jika ada):** tidak ada error; seluruh properti dataset langsung cocok dengan kontrak `loader.py`, `profiler.py`, dan `cleaner.py`.
+- **Modifikasi manual:** peninjauan skema 11 kolom dan verifikasi manual angka kekotoran tertanam agar selaras dengan skenario `T02` & `T06–T17`.
+- **Tindak lanjut:** commit `PROMPT_LOG.md`, push `data/naufal-dirty-sales-id`, buka PR `Closes #4` (reviewer: Marshaniswah), lalu lanjut Issue #15 (`scripts/generate_dirty_data.py` + dataset publik kedua).
+- **Commit terkait:** `648e374` data: add small dirty_sales_id.csv sample and documentation
 
