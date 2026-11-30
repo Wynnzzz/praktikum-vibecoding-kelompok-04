@@ -40,6 +40,107 @@ _MASCOT_FILES: dict[str, str] = {
     "rayakan": "maskot_rayakan.jpg",
 }
 
+_LABEL_AKSI: dict[str, str] = {
+    "impute": "Imputasi Nilai Kosong (Impute)",
+    "drop_duplicates": "Hapus Baris Duplikat (Drop Duplicates)",
+    "handle_outliers": "Tangani Outlier (Handle Outliers)",
+    "standardize_text": "Standarisasi Teks (Standardize Text)",
+    "convert_type": "Konversi Tipe Data (Convert Type)",
+}
+
+_LABEL_STRATEGI_IMPUTE: dict[str, str] = {
+    "mean": "Rata-rata (Mean)",
+    "median": "Nilai Tengah (Median)",
+    "mode": "Nilai Terbanyak (Mode)",
+    "drop": "Hapus Baris Kosong (Drop)",
+}
+
+_LABEL_METODE_OUTLIER: dict[str, str] = {
+    "iqr": "IQR (Interquartile Range)",
+    "zscore": "Z-Score",
+}
+
+_LABEL_AKSI_OUTLIER: dict[str, str] = {
+    "cap": "Potong ke Batas (Cap)",
+    "remove": "Hapus Baris Outlier (Remove)",
+}
+
+_LABEL_TIPE_KONVERSI: dict[str, str] = {
+    "int": "Bilangan Bulat (Int)",
+    "float": "Bilangan Desimal (Float)",
+    "datetime": "Tanggal & Waktu (Datetime)",
+    "str": "Teks (String)",
+}
+
+_LABEL_SEP: dict[str, str] = {
+    "Otomatis": "Otomatis",
+    ",": "Koma (,)",
+    ";": "Titik Koma (;)",
+    "\\t": "Tab (\\t)",
+}
+
+_LABEL_DESIMAL: dict[str, str] = {
+    ".": "Titik (.) — Standar",
+    ",": "Koma (,) — Format Indonesia",
+}
+
+_LABEL_ENCODING: dict[str, str] = {
+    "Otomatis": "Otomatis (UTF-8 → CP1252 → Latin-1)",
+    "utf-8": "UTF-8",
+    "utf-8-sig": "UTF-8 dengan BOM",
+    "cp1252": "Windows-1252 (CP1252)",
+    "latin-1": "Latin-1 (ISO-8859-1)",
+}
+
+_CONFIG_KOLOM_PROFIL: dict[str, str] = {
+    "kolom": "Kolom",
+    "dtype": "Tipe Data",
+    "n_missing": "Jumlah Kosong",
+    "pct_missing": "% Kosong",
+    "n_unique": "Nilai Unik",
+    "mean": "Rata-rata",
+    "median": "Median",
+    "std": "Std Dev",
+    "min": "Min",
+    "max": "Maks",
+}
+
+_CONFIG_KOLOM_LOG: dict[str, str] = {
+    "no": "No",
+    "waktu": "Waktu",
+    "aksi": "Aksi",
+    "kolom": "Kolom",
+    "parameter": "Parameter",
+    "baris_sebelum": "Baris Awal",
+    "baris_sesudah": "Baris Akhir",
+}
+
+_CONFIG_KOLOM_RINGKASAN: dict[str, str] = {
+    "metrik": "Metrik",
+    "sebelum": "Sebelum",
+    "sesudah": "Sesudah",
+    "selisih": "Selisih",
+}
+
+_CONFIG_KOLOM_PERBANDINGAN: dict[str, str] = {
+    "kolom": "Kolom",
+    "dtype_sebelum": "Tipe Awal",
+    "dtype_sesudah": "Tipe Akhir",
+    "n_missing_sebelum": "Kosong Awal",
+    "n_missing_sesudah": "Kosong Akhir",
+    "selisih_missing": "Δ Kosong",
+    "pct_missing_sebelum": "% Kosong Awal",
+    "pct_missing_sesudah": "% Kosong Akhir",
+    "selisih_pct_missing": "Δ % Kosong",
+    "n_unique_sebelum": "Unik Awal",
+    "n_unique_sesudah": "Unik Akhir",
+    "selisih_unique": "Δ Unik",
+    "mean_sebelum": "Rata-rata Awal",
+    "mean_sesudah": "Rata-rata Akhir",
+    "selisih_mean": "Δ Rata-rata",
+    "status": "Status",
+}
+
 _OCEAN_THEME_CSS = """
 <style>
 /* Tema visual buku cerita laut pastel hangat — 100% lokal tanpa URL eksternal */
@@ -1190,6 +1291,34 @@ def _format_error(err: Exception) -> str:
     return str(err)
 
 
+def _format_parameter_log(aksi: str, params: dict[str, Any]) -> str:
+    """Memformat parameter langkah pembersihan menjadi ringkasan ramah pengguna untuk tabel log."""
+    if aksi == "impute":
+        strategi = str(params.get("strategy", ""))
+        return f"Strategi: {_LABEL_STRATEGI_IMPUTE.get(strategi, strategi)}"
+    if aksi == "drop_duplicates":
+        subset = params.get("subset")
+        if not subset:
+            return "Seluruh kolom"
+        return "Subset: " + ", ".join(str(c) for c in subset)
+    if aksi == "handle_outliers":
+        aksi_out = str(params.get("action", ""))
+        label_out = _LABEL_AKSI_OUTLIER.get(aksi_out, aksi_out)
+        lo = params.get("lower")
+        hi = params.get("upper")
+        if isinstance(lo, (int, float)) and isinstance(hi, (int, float)):
+            return f"Aksi: {label_out} | Batas: {round(float(lo), 4):g} – {round(float(hi), 4):g}"
+        return f"Aksi: {label_out}"
+    if aksi == "standardize_text":
+        huruf_kecil = "Ya" if params.get("lower", True) else "Tidak"
+        rapikan_spasi = "Ya" if params.get("strip", True) else "Tidak"
+        return f"Huruf kecil: {huruf_kecil} | Rapikan spasi: {rapikan_spasi}"
+    if aksi == "convert_type":
+        target = str(params.get("target", ""))
+        return f"Tipe tujuan: {_LABEL_TIPE_KONVERSI.get(target, target)}"
+    return str(params)
+
+
 def _catatan_zscore_data_kecil(
     df: pd.DataFrame, col: Any, method: str, threshold: float
 ) -> str | None:
@@ -1322,17 +1451,20 @@ def main() -> None:
             "Pemisah kolom (delimiter)",
             options=["Otomatis", ",", ";", "\\t"],
             index=0,
+            format_func=lambda v: _LABEL_SEP.get(v, v),
         )
         desimal_opsi = st.selectbox(
             "Pemisah desimal",
             options=[".", ","],
             index=0,
+            format_func=lambda v: _LABEL_DESIMAL.get(v, v),
             help="Pilih koma (,) untuk data angka format Indonesia.",
         )
         encoding_opsi = st.selectbox(
             "Encoding file",
             options=["Otomatis", "utf-8", "utf-8-sig", "cp1252", "latin-1"],
             index=0,
+            format_func=lambda v: _LABEL_ENCODING.get(v, v),
             help="Urutan otomatis: BOM utf-8-sig / utf-8 → cp1252 → latin-1.",
         )
 
@@ -1447,7 +1579,12 @@ def main() -> None:
     st.header("2. Laporan Kualitas Data & Deteksi Outlier")
     laporan_sekarang = _cached_profile(df_current)
     _render_visual_kelengkapan(laporan_sekarang)
-    st.dataframe(laporan_sekarang, width="stretch")
+    st.dataframe(
+        laporan_sekarang,
+        width="stretch",
+        hide_index=True,
+        column_config=_CONFIG_KOLOM_PROFIL,
+    )
 
     if inf_counts:
         st.warning(
@@ -1464,7 +1601,10 @@ def main() -> None:
                 "Kolom numerik", options=kolom_numerik, key="out_det_col"
             )
             metode_out = c_out2.selectbox(
-                "Metode", options=["iqr", "zscore"], key="out_det_method"
+                "Metode",
+                options=["iqr", "zscore"],
+                key="out_det_method",
+                format_func=lambda v: _LABEL_METODE_OUTLIER.get(v, v),
             )
             default_thr = 1.5 if metode_out == "iqr" else 3.0
             ambang_out = c_out3.number_input(
@@ -1519,6 +1659,7 @@ def main() -> None:
             "convert_type",
         ],
         key="aksi_pilihan",
+        format_func=lambda v: _LABEL_AKSI.get(v, v),
     )
 
     kolom_pilihan: str | list[str] | None = None
@@ -1533,6 +1674,7 @@ def main() -> None:
             "Strategi imputasi",
             options=["mean", "median", "mode", "drop"],
             key="aksi_impute_strategy",
+            format_func=lambda v: _LABEL_STRATEGI_IMPUTE.get(v, v),
         )
     elif aksi == "drop_duplicates":
         subset = st.multiselect(
@@ -1553,7 +1695,10 @@ def main() -> None:
             )
             c_ao1, c_ao2, c_ao3 = st.columns(3)
             metode_aksi = c_ao1.selectbox(
-                "Metode deteksi", options=["iqr", "zscore"], key="aksi_out_method"
+                "Metode deteksi",
+                options=["iqr", "zscore"],
+                key="aksi_out_method",
+                format_func=lambda v: _LABEL_METODE_OUTLIER.get(v, v),
             )
             default_thr_aksi = 1.5 if metode_aksi == "iqr" else 3.0
             ambang_aksi = c_ao2.number_input(
@@ -1563,7 +1708,10 @@ def main() -> None:
                 key=f"aksi_out_threshold_{metode_aksi}",
             )
             params["action"] = c_ao3.selectbox(
-                "Aksi outlier", options=["cap", "remove"], key="aksi_out_action"
+                "Aksi outlier",
+                options=["cap", "remove"],
+                key="aksi_out_action",
+                format_func=lambda v: _LABEL_AKSI_OUTLIER.get(v, v),
             )
             try:
                 mask_aksi, lower_aksi, upper_aksi = detect_outliers(
@@ -1602,8 +1750,9 @@ def main() -> None:
                             key=f"aksi_out_upper_{kunci_batas}",
                         )
                     )
+                    label_metode = _LABEL_METODE_OUTLIER.get(metode_aksi, metode_aksi)
                     st.caption(
-                        f"Terdeteksi {int(mask_aksi.sum()):,} outlier ({metode_aksi}). "
+                        f"Terdeteksi {int(mask_aksi.sum()):,} outlier ({label_metode}). "
                         "Nilai batas dihitung otomatis dan dapat disesuaikan bila diperlukan."
                     )
                     catatan_z_aksi = _catatan_zscore_data_kecil(
@@ -1629,6 +1778,7 @@ def main() -> None:
             "Tipe tujuan",
             options=["int", "float", "datetime", "str"],
             key="aksi_conv_target",
+            format_func=lambda v: _LABEL_TIPE_KONVERSI.get(v, v),
         )
 
     if st.button("Terapkan Aksi", type="primary", disabled=not aksi_siap):
@@ -1660,16 +1810,20 @@ def main() -> None:
             )
             st.error(pesan_err)
         else:
+            label_aksi_tampil = _LABEL_AKSI.get(aksi, aksi)
             pesan = (
-                f"Aksi '{aksi}' berhasil diterapkan "
+                f"Aksi '{label_aksi_tampil}' berhasil diterapkan "
                 f"(baris: {len(df_sebelum):,} → {len(df_sesudah):,})."
             )
             peringatan: str | None = None
             if aksi == "convert_type":
+                label_tipe = _LABEL_TIPE_KONVERSI.get(
+                    str(params["target"]), str(params["target"])
+                )
                 n_gagal = st.session_state["history"].last_failed_count or 0
                 if n_gagal > 0:
                     peringatan = (
-                        f"Konversi tipe '{params['target']}' pada kolom '{kolom_pilihan}': "
+                        f"Konversi tipe '{label_tipe}' pada kolom '{kolom_pilihan}': "
                         f"{n_gagal:,} nilai gagal dikonversi dan diubah menjadi kosong."
                     )
                 else:
@@ -1717,9 +1871,27 @@ def main() -> None:
         st.caption("Belum ada langkah pembersihan yang diterapkan.")
     else:
         log_tampil = [
-            {**item, "parameter": str(item["parameter"])} for item in log_items
+            {
+                **item,
+                "aksi": _LABEL_AKSI.get(str(item["aksi"]), str(item["aksi"])),
+                "kolom": (
+                    ", ".join(str(c) for c in item["kolom"])
+                    if isinstance(item["kolom"], list)
+                    else str(item["kolom"])
+                ),
+                "parameter": _format_parameter_log(
+                    str(item["aksi"]),
+                    item["parameter"] if isinstance(item["parameter"], dict) else {},
+                ),
+            }
+            for item in log_items
         ]
-        st.dataframe(pd.DataFrame(log_tampil), width="stretch")
+        st.dataframe(
+            pd.DataFrame(log_tampil),
+            width="stretch",
+            hide_index=True,
+            column_config=_CONFIG_KOLOM_LOG,
+        )
         if st.button("Undo Langkah Terakhir"):
             try:
                 st.session_state["df_current"] = st.session_state["history"].undo()
@@ -1736,13 +1908,20 @@ def main() -> None:
     st.header("6. Perbandingan Kualitas Sebelum vs Sesudah")
     _render_visual_perbandingan(kejernihan_awal, kejernihan_kini, n_langkah_kini)
     st.subheader("Ringkasan Tingkat Dataset")
-    st.dataframe(compare_summary(df_original, df_current), width="stretch")
+    st.dataframe(
+        compare_summary(df_original, df_current),
+        width="stretch",
+        hide_index=True,
+        column_config=_CONFIG_KOLOM_RINGKASAN,
+    )
 
     st.subheader("Perbandingan Per Kolom")
     laporan_awal = _cached_profile(df_original)
     st.dataframe(
         compare_reports(laporan_awal, laporan_sekarang),
         width="stretch",
+        hide_index=True,
+        column_config=_CONFIG_KOLOM_PERBANDINGAN,
     )
 
     # -------------------------------------------------------------------------
