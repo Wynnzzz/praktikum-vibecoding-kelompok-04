@@ -37,6 +37,7 @@
 | 32 | 29 Nov 2026 | Marshaniswah | Gemini 4 Neon | Menyusun uji silang antarmodul untuk `src/profiler.py` & `src/compare.py` (#19) | [lihat #32](#entri-32) | 12 tes uji silang di `tests/test_crosstest_profiler_compare.py` + tabel hasil uji untuk #19/#18; `pytest` 184/184 lulus (uji 50.000 baris 0,19 dtk); 2 catatan kecil non-memblokir | Berhasil | Push `test/marsha-profiler-compare-crosstest`, buka PR review Naufal, tempel tabel hasil di komentar #19 |
 | 33 | 29 Nov 2026 | Marshaniswah | Gemini 4 Neon | Polish UI bertema laut pastel, maskot Kora, & visualisasi SVG interaktif (#52) | [lihat #33](#entri-33) | 5 ilustrasi lokal Kora (~90 KB total), `.streamlit/config.toml`, Panggung Kejernihan Laut (skor 0–100% + gauge SVG), peta kelengkapan kolom, diagram zona outlier SVG, kartu reaksi & Before→After; iterasi dari feedback visual & screenshot (`184/184` pytest, 5 state `AppTest`, benchmark 50k 0,74 dtk lulus) | Berhasil | Push `feat/marsha-ui-ponyo`, buka PR `Closes #52` (reviewer: Berwyn) |
 | 34 | 30 Nov 2026 | Marshaniswah | Gemini 4 Neon | Merapikan label snake_case pada dropdown, log langkah, & header tabel di `app.py` | [lihat #34](#entri-34) | Seluruh opsi aksi/strategi/metode/tipe/sidebar memakai `format_func` ramah pengguna, parameter log diformat rapi (`_format_parameter_log`), dan header tabel memakai `column_config` + `hide_index=True` tanpa mengubah nilai internal (`184/184` pytest, `AppTest`, 50k 0,62 dtk lulus) | Berhasil | Push `fix/marsha-ui-labels`, buka PR review Berwyn sebelum integrasi `#25` (`src/llm_suggest.py`) |
+| 35 | 30 Nov 2026 | Marshaniswah | Gemini 4 Neon | Self-review & hardening slot tombol Rekomendasi AI (`app.py`) untuk persiapan `#25` | [lihat #35](#entri-35) | Menemukan & memperbaiki 4 celah nyata (bedakan `ModuleNotFoundError` modul vs dependensi, normalisasi `suggestions` non-list, fallback respons kosong, dan redaksi token/API key pada error); terverifikasi `184/184` pytest, XSS/adversarial `AppTest`, dan 50k 0,53 dtk | Berhasil | Push `feat/marsha-ui-ai-slot`, buka PR review Berwyn, kirim kontrak `suggest_cleaning` di Issue `#25` |
 
 ## Detail
 
@@ -1274,4 +1275,39 @@
 - **Modifikasi manual:** tidak ada
 - **Tindak lanjut:** commit `PROMPT_LOG.md`, push branch `fix/marsha-ui-labels`, dan buka PR ke `main` (reviewer: Berwyn) agar UI rapi terlebih dahulu sebelum `#25` (`src/llm_suggest.py`).
 - **Commit terkait:** `b12cca1` style: use human-friendly labels for actions, options, logs, and table headers
+
+### Entri 35
+- **Tanggal:** 30 Nov 2026
+- **Anggota:** Marshaniswah
+- **Alat LLM:** Gemini 4 Neon
+- **Teknik:** Role prompting, Context setting, Constraint prompting, Self-review / Adversarial auditing, Output formatting
+- **Tujuan prompt:** Memasang dan melakukan self-review menyeluruh pada slot tombol & kartu **Rekomendasi Pembersihan AI (Kora AI)** di `app.py` (privasi tanpa data mentah, sanitasi XSS/HTML, seluruh jalur fallback & redaksi rahasia) agar siap *plug-and-play* dengan `src/llm_suggest.py` (Issue #25).
+- **Prompt lengkap:**
+  ```
+  Kamu adalah senior Python & Streamlit developer yang teliti pada keamanan privasi data, fallback error handling, dan kompatibilitas integrasi antarmodul.
+
+  KONTEKS
+  Pada branch feat/marsha-ui-ai-slot (dari main acf19ce), telah dipasang tombol "Minta Rekomendasi Pembersihan AI" dan kartu Kora AI di app.py sebagai slot plug-and-play untuk Issue #25 (src/llm_suggest.py milik Berwyn).
+
+  TUGAS
+  Lakukan self-review menyeluruh terhadap implementasi slot Rekomendasi AI di app.py:
+  1. Periksa keamanan privasi: pastikan tidak ada data mentah (nilai baris DataFrame) yang dikirim ke src.llm_suggest.suggest_cleaning — hanya ringkasan profile_columns, n_rows, n_duplicates, dan inf_counts.
+  2. Periksa sanitasi HTML & XSS: pastikan seluruh field dari respons LLM (summary, kolom, aksi, rekomendasi, alasan, notice) aman bila mengandung karakter khusus HTML (<, >, &).
+  3. Periksa seluruh jalur fallback: modul belum ada (ModuleNotFoundError), API key kosong/error runtime, return berupa dict parsial, return berupa string Markdown, dan reset state ai_suggestion saat unggah ulang / aksi diterapkan / Undo.
+  4. Periksa konsistensi visual dengan tema laut pastel Kora dan tidak ada regresi pada pytest (184 tes), AppTest, maupun uji 50.000 baris.
+
+  BATASAN
+  - Jangan ubah modul di src/ atau menambah library baru.
+  - Jika ditemukan celah pada app.py, langsung perbaiki lalu verifikasi ulang dengan pytest & AppTest.
+
+  FORMAT OUTPUT
+  1) Daftar temuan self-review (beserta perbaikan bila ada).
+  2) Ringkasan verifikasi akhir, lalu siap untuk commit, Entri 35 PROMPT_LOG.md, PR ke main, dan komentar kontrak ke Issue #25.
+  ```
+- **Ringkasan respons:** LLM mengaudit implementasi slot Rekomendasi AI di `app.py` dan menemukan 4 celah nyata lalu langsung memperbaikinya: (1) membedakan `ModuleNotFoundError` karena `src.llm_suggest` belum ada vs dependensi internal yang hilang (`err.name`), (2) menambahkan `_normalisasi_daftar_saran()` agar field `suggestions` bertipe `str`/`int` tidak terpecah per huruf atau memicu `TypeError`, (3) mengarahkan respons kosong (`""` atau `dict` kosong) ke fallback lokal, dan (4) menambahkan `_ringkas_error_aman()` untuk meredaksi pola `?key=...`/`api_key`/`Bearer ...` menjadi `[REDACTED]` pada pesan `notice`. Verifikasi: `python -m pytest -q` (**184 passed**, 2,22 detik), `AppTest` regresi + 5 state Kora + uji adversarial XSS/redaksi/fallback (`AI_SLOT_SELF_REVIEW_ALL_PASSED`), benchmark 50.000 baris (**0,53 detik**), serta pratinjau langsung di `localhost:8501`.
+- **Hasil:** Berhasil
+- **Analisis error (jika ada):** 4 celah penanganan error/normalisasi ditemukan dan ditutup pada tahap self-review sebelum commit; tidak ada regresi pada 184 tes maupun alur integrasi.
+- **Modifikasi manual:** tidak ada
+- **Tindak lanjut:** commit `PROMPT_LOG.md`, push branch `feat/marsha-ui-ai-slot`, buka PR ke `main` (reviewer: Berwyn), dan kirim komentar kontrak `suggest_cleaning` ke Issue #25.
+- **Commit terkait:** `ecc48ab` feat: add Kora AI cleaning recommendation slot with plug-and-play fallback (#25)
 
