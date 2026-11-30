@@ -36,6 +36,7 @@
 | 31 | 29 Nov 2026 | Marshaniswah | Gemini 4 Neon | Memperbaiki 3 temuan review PR #50 (kolom bernama angka, pesan sukses lama, & catatan z-score data kecil) | [lihat #31](#entri-31) | `_kolom_numerik_riil` & `History.apply` mempertahankan tipe nama kolom asli (`int` Excel), format `KeyError` rapi, `last_info`/`last_warning` dibersihkan saat gagal, caption z-score data kecil ditambahkan + 1 tes regresi (`172/172` pytest & `AppTest` lulus) | Berhasil | Push ke `feat/marsha-ui-full`, minta review ulang Berwyn di PR #50 |
 | 32 | 29 Nov 2026 | Marshaniswah | Gemini 4 Neon | Menyusun uji silang antarmodul untuk `src/profiler.py` & `src/compare.py` (#19) | [lihat #32](#entri-32) | 12 tes uji silang di `tests/test_crosstest_profiler_compare.py` + tabel hasil uji untuk #19/#18; `pytest` 184/184 lulus (uji 50.000 baris 0,19 dtk); 2 catatan kecil non-memblokir | Berhasil | Push `test/marsha-profiler-compare-crosstest`, buka PR review Naufal, tempel tabel hasil di komentar #19 |
 | 33 | 29 Nov 2026 | Marshaniswah | Gemini 4 Neon | Polish UI bertema laut pastel, maskot Kora, & visualisasi SVG interaktif (#52) | [lihat #33](#entri-33) | 5 ilustrasi lokal Kora (~90 KB total), `.streamlit/config.toml`, Panggung Kejernihan Laut (skor 0–100% + gauge SVG), peta kelengkapan kolom, diagram zona outlier SVG, kartu reaksi & Before→After; iterasi dari feedback visual & screenshot (`184/184` pytest, 5 state `AppTest`, benchmark 50k 0,74 dtk lulus) | Berhasil | Push `feat/marsha-ui-ponyo`, buka PR `Closes #52` (reviewer: Berwyn) |
+| 34 | 30 Nov 2026 | Marshaniswah | Gemini 4 Neon | Merapikan label snake_case pada dropdown, log langkah, & header tabel di `app.py` | [lihat #34](#entri-34) | Seluruh opsi aksi/strategi/metode/tipe/sidebar memakai `format_func` ramah pengguna, parameter log diformat rapi (`_format_parameter_log`), dan header tabel memakai `column_config` + `hide_index=True` tanpa mengubah nilai internal (`184/184` pytest, `AppTest`, 50k 0,62 dtk lulus) | Berhasil | Push `fix/marsha-ui-labels`, buka PR review Berwyn sebelum integrasi `#25` (`src/llm_suggest.py`) |
 
 ## Detail
 
@@ -1256,4 +1257,21 @@
 - **Modifikasi manual:** tidak ada
 - **Tindak lanjut:** commit `PROMPT_LOG.md`, push branch `feat/marsha-ui-ponyo`, dan buka PR ke `main` dengan `Closes #52` (reviewer: Berwyn).
 - **Commit terkait:** `9165b22` feat: add ocean theme, Kora mascot clarity stage, and SVG data visualizations (#52)
+
+### Entri 34
+- **Tanggal:** 30 Nov 2026
+- **Anggota:** Marshaniswah
+- **Alat LLM:** Gemini 4 Neon
+- **Teknik:** Iterative refinement, Few-shot prompting
+- **Tujuan prompt:** Merapikan label antarmuka di `app.py` agar nama fungsi/parameter bertipe snake_case (seperti `handle_outliers`, `drop_duplicates`, `n_missing`, `zscore`) tampil dalam bahasa yang ramah pengguna sebelum Berwyn melanjutkan integrasi fitur rekomendasi AI (`#25`).
+- **Prompt lengkap:**
+  ```
+  jadi2. sama step2nya itu masih kayak gini contoh handle_outliers jadi Handle Outliers gitu2. jadi kita perbaikin UI-nya dulu baru dia lanjut llm_suggest
+  ```
+- **Ringkasan respons:** LLM menambahkan pemetaan label ramah pengguna (`_LABEL_AKSI`, `_LABEL_STRATEGI_IMPUTE`, `_LABEL_METODE_OUTLIER`, `_LABEL_AKSI_OUTLIER`, `_LABEL_TIPE_KONVERSI`, `_LABEL_SEP`, `_LABEL_DESIMAL`, `_LABEL_ENCODING`) menggunakan `format_func` pada seluruh `st.selectbox` (sehingga nilai internal `Step` & `src/cleaner.py` tetap utuh 100%), menambahkan helper `_format_parameter_log()` agar kolom aksi & parameter pada tabel Log Langkah (Bagian 5) terbaca natural, merapikan pesan sukses/peringatan, serta menerapkan `column_config` dan `hide_index=True` pada tabel laporan kualitas, log langkah, ringkasan, dan perbandingan. Verifikasi: `python -m pytest -q` (**184 passed** dalam 2,50 detik), `AppTest` integrasi penuh + 5 state Kora lulus seluruhnya, dan benchmark 50.000 baris selesai dalam 0,62 detik.
+- **Hasil:** Berhasil
+- **Analisis error (jika ada):** tidak ada; seluruh tes existing dan `AppTest` langsung lulus karena `format_func` dan `column_config` hanya mengubah tampilan label tanpa mengubah nilai internal.
+- **Modifikasi manual:** tidak ada
+- **Tindak lanjut:** commit `PROMPT_LOG.md`, push branch `fix/marsha-ui-labels`, dan buka PR ke `main` (reviewer: Berwyn) agar UI rapi terlebih dahulu sebelum `#25` (`src/llm_suggest.py`).
+- **Commit terkait:** `b12cca1` style: use human-friendly labels for actions, options, logs, and table headers
 
