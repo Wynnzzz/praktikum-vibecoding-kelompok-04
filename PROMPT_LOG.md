@@ -40,6 +40,7 @@
 | 35 | 30 Nov 2026 | Marshaniswah | Gemini 4 Neon | Self-review & hardening slot tombol Rekomendasi AI (`app.py`) untuk persiapan `#25` | [lihat #35](#entri-35) | Menemukan & memperbaiki 4 celah nyata (bedakan `ModuleNotFoundError` modul vs dependensi, normalisasi `suggestions` non-list, fallback respons kosong, dan redaksi token/API key pada error); terverifikasi `184/184` pytest, XSS/adversarial `AppTest`, dan 50k 0,53 dtk | Berhasil | Push `feat/marsha-ui-ai-slot`, buka PR review Berwyn, kirim kontrak `suggest_cleaning` di Issue `#25` |
 | 36 | 30 Nov 2026 | Berwyn | Claude (Opus 5.5) | Membuat `src/llm_suggest.py` + tes untuk saran LLM (#25) dan menyesuaikannya dengan slot UI PR #55 | [lihat #36](#entri-36) | `build_summary` (metrik `n_unique_normalized`, `pct_numeric_like`, `n_outliers`), `get_suggestions` via `google-genai`, `validate_suggestions`, dan `suggest_cleaning` sesuai kontrak `app.py`; `214` pytest lulus | Berhasil | Buka PR setelah #55 di-merge (`Closes #25`) |
 | 37 | 30 Nov 2026 | Berwyn | Claude (Opus 5.5) | Tombol "Terapkan" pada tiap saran Kora AI & route OpenRouter di `src/llm_suggest.py` (#25) | [lihat #37](#entri-37) | Saran LLM diterapkan lewat `History.apply` (masuk log, bisa Undo & diekspor; batas outlier dihitung ulang IQR); `LLM_PROVIDER` = `google`/`openrouter`, bug `LLM_MODEL` kosong diperbaiki; `221` pytest & `AppTest` lulus | Berhasil | Uji dengan key asli, sertakan di PR `llm_suggest` (`Closes #25`) |
+| 38 | 30 Nov 2026 | Berwyn | Claude (Opus 5.5) | Memperbaiki temuan review PR #56 (batas NaN, kolom/parameter null, kolom bernama angka, banner lama) | [lihat #38](#entri-38) | Normalisasi `kolom`/`parameter` null di `validate_suggestions`, `SYSTEM_PROMPT` menyebut `"(semua)"`, guard batas tak terhingga & reset banner di `app.py`, 11 tes regresi; `232` pytest & `AppTest` lulus | Berhasil | Push & minta review ulang Marshaniswah |
 
 ## Detail
 
@@ -1432,4 +1433,38 @@
 - **Modifikasi manual:** tidak ada
 - **Tindak lanjut:** uji dengan API key asli lewat `.env`, lalu sertakan di PR `src/llm_suggest.py` (`Closes #25`). Beri tahu Marshaniswah bahwa `_render_hasil_rekomendasi_ai` dan blok sukses "Terapkan Aksi" ikut diubah.
 - **Commit terkait:** `bc1ba7d` feat: add apply button for each Kora AI suggestion; `8b8de0f` feat: add LLM cleaning suggestions module with Google AI Studio and OpenRouter support (#25) (bagian route OpenRouter)
+
+### Entri 38
+- **Tanggal:** 30 Nov 2026
+- **Anggota:** Berwyn Izzut Taghyir
+- **Alat LLM:** Claude (Claude Code, model Opus 5.5)
+- **Teknik:** Iterative refinement berbasis review (LLM membaca review PR, memverifikasi tiap temuan, lalu memperbaikinya)
+- **Tujuan prompt:** menindaklanjuti review *Request changes* Marshaniswah pada PR #56 (2 poin wajib dan 3 catatan kecil)
+- **Prompt lengkap:**
+  1. Membaca review:
+  ```
+  cek review dari marsha
+  ```
+  2. Setelah LLM memverifikasi bahwa semua temuan benar:
+  ```
+  Ya, perbaiki semua
+  ```
+- **Ringkasan respons:** LLM membaca review PR #56 dan memverifikasi setiap temuan (`detect_outliers` pada kolom semua `NaN` mengembalikan `(nan, nan)`; `kolom: null` membuat saran `drop_duplicates` terbuang; `parameter: null` lolos tetapi tetap `None`; `profile_columns` mengubah nama kolom angka menjadi teks). Perbaikannya:
+  - `src/llm_suggest.py`:
+    - `validate_suggestions` mengubah `kolom` `null`/kosong pada `drop_duplicates` menjadi `"(semua)"` dan `parameter: null` menjadi `{}`.
+    - `SYSTEM_PROMPT` kini menyebut `"(semua)"` dan `"parameter": {}`.
+    - `build_summary` mencocokkan nama kolom lewat `str()` (helper `_cari_kolom`) agar kolom bernama angka tetap mendapat metrik.
+    - Teks ringkasan menyebut tombol Terapkan.
+  - `app.py`:
+    - `_langkah_dari_saran` menolak batas outlier yang tidak terhingga.
+    - `_terapkan_saran_ai` mengosongkan `last_info`/`last_warning` saat gagal, sehingga banner sukses lama tidak tampil bersama error.
+  - 5 tes regresi di `tests/test_llm_suggest.py` dan file baru `tests/test_app_saran_ai.py` (6 tes helper tombol Terapkan).
+- **Hasil:** Berhasil.
+  - `python -m pytest`: 232 passed.
+  - `AppTest`: saran dengan `kolom: null` dan `parameter: null` kini punya tombol Terapkan.
+  - Saran `cap` pada kolom semua `NaN` menampilkan error "Batas outlier ... tidak dapat dihitung", dan banner sukses sebelumnya hilang.
+- **Analisis error (jika ada):** kelima temuan reviewer valid. Akar masalah poin 2: `SYSTEM_PROMPT` tidak pernah memberi tahu LLM format kolom untuk `drop_duplicates`, sementara validator hanya menerima `"(semua)"`.
+- **Modifikasi manual:** tidak ada
+- **Tindak lanjut:** push ke `feat/berwyn-llm-suggest` lalu minta review ulang Marshaniswah di PR #56
+- **Commit terkait:** `30b5cea` fix: address PR #56 review (NaN outlier bounds, null kolom/parameter, numeric column names)
 
