@@ -38,6 +38,8 @@
 | 33 | 29 Nov 2026 | Marshaniswah | Gemini 4 Neon | Polish UI bertema laut pastel, maskot Kora, & visualisasi SVG interaktif (#52) | [lihat #33](#entri-33) | 5 ilustrasi lokal Kora (~90 KB total), `.streamlit/config.toml`, Panggung Kejernihan Laut (skor 0–100% + gauge SVG), peta kelengkapan kolom, diagram zona outlier SVG, kartu reaksi & Before→After; iterasi dari feedback visual & screenshot (`184/184` pytest, 5 state `AppTest`, benchmark 50k 0,74 dtk lulus) | Berhasil | Push `feat/marsha-ui-ponyo`, buka PR `Closes #52` (reviewer: Berwyn) |
 | 34 | 30 Nov 2026 | Marshaniswah | Gemini 4 Neon | Merapikan label snake_case pada dropdown, log langkah, & header tabel di `app.py` | [lihat #34](#entri-34) | Seluruh opsi aksi/strategi/metode/tipe/sidebar memakai `format_func` ramah pengguna, parameter log diformat rapi (`_format_parameter_log`), dan header tabel memakai `column_config` + `hide_index=True` tanpa mengubah nilai internal (`184/184` pytest, `AppTest`, 50k 0,62 dtk lulus) | Berhasil | Push `fix/marsha-ui-labels`, buka PR review Berwyn sebelum integrasi `#25` (`src/llm_suggest.py`) |
 | 35 | 30 Nov 2026 | Marshaniswah | Gemini 4 Neon | Self-review & hardening slot tombol Rekomendasi AI (`app.py`) untuk persiapan `#25` | [lihat #35](#entri-35) | Menemukan & memperbaiki 4 celah nyata (bedakan `ModuleNotFoundError` modul vs dependensi, normalisasi `suggestions` non-list, fallback respons kosong, dan redaksi token/API key pada error); terverifikasi `184/184` pytest, XSS/adversarial `AppTest`, dan 50k 0,53 dtk | Berhasil | Push `feat/marsha-ui-ai-slot`, buka PR review Berwyn, kirim kontrak `suggest_cleaning` di Issue `#25` |
+| 36 | 30 Nov 2026 | Berwyn | Claude (Opus 5.5) | Membuat `src/llm_suggest.py` + tes untuk saran LLM (#25) dan menyesuaikannya dengan slot UI PR #55 | [lihat #36](#entri-36) | `build_summary` (metrik `n_unique_normalized`, `pct_numeric_like`, `n_outliers`), `get_suggestions` via `google-genai`, `validate_suggestions`, dan `suggest_cleaning` sesuai kontrak `app.py`; `214` pytest lulus | Berhasil | Buka PR setelah #55 di-merge (`Closes #25`) |
+| 37 | 30 Nov 2026 | Berwyn | Claude (Opus 5.5) | Tombol "Terapkan" pada tiap saran Kora AI & route OpenRouter di `src/llm_suggest.py` (#25) | [lihat #37](#entri-37) | Saran LLM diterapkan lewat `History.apply` (masuk log, bisa Undo & diekspor; batas outlier dihitung ulang IQR); `LLM_PROVIDER` = `google`/`openrouter`, bug `LLM_MODEL` kosong diperbaiki; `221` pytest & `AppTest` lulus | Berhasil | Uji dengan key asli, sertakan di PR `llm_suggest` (`Closes #25`) |
 
 ## Detail
 
@@ -1310,4 +1312,124 @@
 - **Modifikasi manual:** tidak ada
 - **Tindak lanjut:** commit `PROMPT_LOG.md`, push branch `feat/marsha-ui-ai-slot`, buka PR ke `main` (reviewer: Berwyn), dan kirim komentar kontrak `suggest_cleaning` ke Issue #25.
 - **Commit terkait:** `ecc48ab` feat: add Kora AI cleaning recommendation slot with plug-and-play fallback (#25)
+
+### Entri 36
+- **Tanggal:** 30 Nov 2026
+- **Anggota:** Berwyn Izzut Taghyir
+- **Alat LLM:** Claude (Claude Code, model Opus 5.5)
+- **Teknik:** Role prompting, Context setting, Constraint prompting (tanpa streamlit, parameter persis, tanpa memanggil API sungguhan di tes), Output formatting ("isi lengkap kedua file saja")
+- **Tujuan prompt:** membuat modul saran pembersihan berbasis LLM (`src/llm_suggest.py`) beserta tesnya untuk Issue #25, lalu menyesuaikannya dengan slot UI yang sudah disiapkan Marshaniswah di PR #55
+- **Prompt lengkap:**
+  ```
+  Kamu adalah senior Python developer. Saya butuh KODE, bukan saran pembersihan.
+
+  Konteks: aplikasi Streamlit "Asisten Pembersihan Data". Buat file src/llm_suggest.py
+  (TIDAK boleh mengimpor streamlit) dan tests/test_llm_suggest.py.
+
+  Fungsi yang dibutuhkan:
+
+  1. build_summary(df, profile_df, n_duplicates) -> dict
+     - profile_df berkolom: column, dtype, pct_missing, n_unique, n_outliers.
+     - Tambahkan 2 metrik yang dihitung dari df (hanya angka, bukan isi data):
+       * n_unique_normalized: jumlah unik setelah str.lower().str.strip() dan spasi ganda
+         dirapikan (hanya kolom teks, selain itu None)
+       * pct_numeric_like: persen nilai non-kosong yang bisa diubah jadi angka,
+         termasuk format Indonesia "1.234,5" (hanya kolom teks, selain itu None)
+     - Hasil: {"n_baris":..., "n_duplikat":..., "kolom":[{...}, ...]}
+
+  2. get_suggestions(summary: dict) -> list[dict]
+     - Kirim json.dumps(summary) sebagai pesan user ke API Google AI Studio memakai SDK resminya,
+       dengan konstanta SYSTEM_PROMPT di atas file (isi persis seperti di bawah).
+     - API key dari environment LLM_API_KEY (python-dotenv). Tidak ada -> raise
+       LLMUnavailable("Fitur saran nonaktif: LLM_API_KEY belum diatur").
+     - Timeout 20 detik; error jaringan -> LLMUnavailable dengan pesan Indonesia.
+     - Pisahkan pemanggilan API ke fungsi _call_llm(system, user) -> str agar mudah di-mock.
+
+  3. validate_suggestions(raw: str, valid_columns: set[str]) -> list[dict]
+     - Parse JSON; tidak valid -> LLMUnavailable.
+     - Buang saran jika: aksi tidak ada di ALLOWED, kolom tidak ada di valid_columns
+       (kecuali "(semua)" untuk drop_duplicates), atau parameter tidak cocok:
+         impute: strategy in {mean, median, mode, drop}
+         handle_outliers: action in {remove, cap}   (batas lower/upper TIDAK dari LLM;
+                           dihitung aplikasi dengan detect_outliers)
+         convert_type: target in {int, float, datetime, str}
+         drop_duplicates, standardize_text: parameter kosong
+     - Saran yang lolos dikembalikan apa adanya, tidak diterapkan otomatis.
+
+  SYSTEM_PROMPT:
+  """
+  Kamu asisten pembersihan data untuk pengguna non-programmer.
+  Input: JSON ringkasan kualitas per kolom. Kamu TIDAK melihat data mentah.
+  Arti metrik: n_unique_normalized < n_unique berarti ada penulisan tidak seragam;
+  pct_numeric_like tinggi pada kolom teks berarti kolom sebenarnya angka.
+  Aksi yang boleh: impute(strategy: mean|median|mode|drop), drop_duplicates,
+  handle_outliers(action: remove|cap), standardize_text, convert_type(target: int|float|datetime|str).
+  Jangan sarankan aksi lain. Jangan sarankan convert_type ke angka jika pct_numeric_like < 90,
+  sebutkan di alasan bahwa sebagian nilai akan menjadi kosong jika tetap dikonversi.
+  Urutkan saran: drop_duplicates -> standardize_text -> convert_type -> handle_outliers -> impute.
+  Maksimal 6 saran. Jika data bersih, kembalikan [].
+  Jawab HANYA JSON list: [{"kolom": "...", "aksi": "...", "parameter": {...}, "alasan": "<1 kalimat>"}]
+  """
+
+  Tes (tanpa memanggil API sungguhan, pakai monkeypatch pada _call_llm):
+  - build_summary: "JAKARTA"/"jakarta " dihitung 1 nilai normal; "1.234,5" terhitung numeric-like.
+  - validate_suggestions: aksi asing dibuang, kolom asing dibuang, parameter salah dibuang,
+    JSON rusak -> LLMUnavailable.
+  - get_suggestions tanpa LLM_API_KEY -> LLMUnavailable.
+
+  Format jawaban: isi lengkap kedua file saja, tanpa penjelasan.
+  ```
+- **Ringkasan respons:** (1) LLM membuat `src/llm_suggest.py` dengan `SYSTEM_PROMPT`, `ALLOWED`, `build_summary` (metrik `n_unique_normalized` dan `pct_numeric_like` memakai regex format Indonesia), `_call_llm` (SDK `google-genai`, timeout 20 detik, import di dalam fungsi), `get_suggestions`, dan `validate_suggestions` (menerima pagar ```` ```json ````, membuang aksi/kolom/parameter yang tidak valid), plus 25 tes dengan `monkeypatch`. (2) Untuk kontrak PR #55, LLM menyarankan modul yang menyesuaikan: menambah `suggest_cleaning(profile_df, *, n_rows, n_duplicates, inf_counts=None, df=None)` yang mengembalikan `dict` (`source`, `summary`, `suggestions`, `notice`) dan mengisi teks `rekomendasi` dari `parameter`, `build_summary` menerima `df=None` dan menghitung `n_outliers` IQR sendiri bila profil tidak menyediakannya, serta satu perubahan di `app.py` untuk meneruskan `df=df_current`.
+- **Hasil:** Berhasil; `python -m pytest` 214 passed; kunci API palsu menghasilkan `LLMUnavailable` ("API key not valid") dan app jatuh ke fallback lokal
+- **Analisis error (jika ada):** kontrak yang dibuat di prompt 1 (`build_summary`/`get_suggestions`) tidak cocok dengan pemanggilan `suggest_cleaning(profile_df, ...)` di PR #55, dan `profile_columns` memakai kolom `kolom` (bukan `column`) tanpa `n_outliers`; diselesaikan di sisi modul tanpa mengubah tampilan kartu
+- **Modifikasi manual:** tidak ada
+- **Tindak lanjut:** tambahkan `google-genai==3.6.1` ke `requirements.txt`, isi `LLM_API_KEY` di `.env` lokal untuk uji langsung, buka PR setelah PR #55 di-merge (`Closes #25`)
+- **Commit terkait:** `8b8de0f` feat: add LLM cleaning suggestions module with Google AI Studio and OpenRouter support (#25); `bc1ba7d` feat: add apply button for each Kora AI suggestion (bagian `df=df_current`)
+
+### Entri 37
+- **Tanggal:** 30 Nov 2026
+- **Anggota:** Berwyn Izzut Taghyir
+- **Alat LLM:** Claude (Claude Code, model Opus 5.5)
+- **Teknik:** Iterative refinement (bertanya kelayakan terlebih dahulu, meminta implementasi versi yang disarankan LLM, lalu memperluas modul dengan penyedia LLM kedua)
+- **Tujuan prompt:** menyempurnakan fitur saran Kora AI (#25) dalam dua tahap: (1) saran dari LLM dapat langsung diterapkan ke data tanpa mengisi ulang aksi di Bagian 3, dan (2) modul dapat memakai API key OpenRouter selain Google AI Studio, tanpa mengubah prompt sistem, validasi, maupun kontrak `suggest_cleaning`
+- **Prompt lengkap:**
+  ```
+  Kamu adalah senior Python & Streamlit developer. Pada aplikasi "Asisten Pembersihan Data",
+  kartu Kora AI di app.py sudah menampilkan saran dari src/llm_suggest.py, tetapi pengguna
+  masih harus mengisi ulang aksinya di Bagian 3.
+
+  Tugas:
+  1. Nilai dulu apakah saran LLM sebaiknya diterapkan otomatis penuh atau lewat konfirmasi
+     pengguna, dengan mempertimbangkan bahwa LLM tidak melihat data mentah dan SPEC.
+  2. Tambahkan tombol "Terapkan" pada setiap saran LLM yang diterapkan lewat History.apply
+     (masuk log, bisa Undo, ikut ekspor skrip). Batas handle_outliers wajib dihitung ulang
+     dengan detect_outliers, bukan diambil dari LLM. Saran fallback lokal tanpa tombol.
+  3. Tambahkan dukungan OpenRouter selain Google AI Studio melalui env LLM_PROVIDER, tanpa
+     dependensi baru dan tanpa mengubah SYSTEM_PROMPT, validasi, maupun kontrak suggest_cleaning.
+
+  Batasan: src/ tidak boleh mengimpor streamlit; tes tanpa memanggil API sungguhan.
+  Output: kode yang diubah, tes pytest baru, dan hasil verifikasi.
+  ```
+- **Ringkasan respons:**
+  - **Tahap 1–2 (tombol Terapkan):** LLM menjelaskan bahwa pembersihan otomatis penuh berisiko: LLM tidak melihat data mentah, hasilnya bisa berbeda tiap permintaan, dan SPEC menyebut "saran otomatis", bukan "diterapkan otomatis". Usulannya tombol "Terapkan" per saran lewat `History.apply`. Di `app.py` ditambahkan:
+    - `_langkah_dari_saran`: mengubah saran menjadi `Step`. Nama kolom dicocokkan lewat `str()` agar kolom bernama angka tetap jalan. Batas `handle_outliers` dihitung ulang dengan `detect_outliers` IQR 1,5, bukan dari LLM.
+    - `_terapkan_saran_ai`: menerapkan saran, menghapus saran yang sudah dipakai dari kartu, dan memberi catatan bahwa data sudah berubah.
+    - `_pesan_hasil_langkah`: dipakai bersama tombol "Terapkan Aksi" di Bagian 3.
+
+    Tombol hanya muncul untuk saran LLM yang punya `parameter`; saran fallback lokal tetap hanya ditampilkan.
+  - **Tahap 3 (route OpenRouter):** LLM memecah `_call_llm` menjadi router berdasarkan env `LLM_PROVIDER`:
+    - `google` (default): `_call_google` memakai SDK `google-genai`.
+    - `openrouter`: `_call_openrouter` memakai endpoint chat completions lewat `urllib` bawaan Python, tanpa dependensi baru.
+
+    Model diambil dari `LLM_MODEL`; nilai kosong jatuh ke default tiap penyedia. Ditambahkan 7 tes route dengan `urlopen` di-mock, serta penjelasan `LLM_PROVIDER` di `.env.example` dan `README.md`.
+- **Hasil:** Berhasil.
+  - `AppTest` menerapkan kelima jenis saran berurutan: duplikat 7 → 6 baris, `jumlah` ke int dengan peringatan 1 nilai gagal, `harga` 1000 dipotong ke 45, dan nilai kosong diisi median.
+  - Undo mengembalikan langkah terakhir. Saran dengan kolom yang tidak ada menampilkan pesan error tanpa crash.
+  - Alur "Terapkan Aksi" manual tetap sama.
+  - Kunci palsu ke OpenRouter ditolak (401) dan menjadi `LLMUnavailable`, sehingga app memakai fallback.
+  - `python -m pytest`: 221 passed.
+- **Analisis error (jika ada):** saat menambah route ditemukan bug: `LLM_MODEL=` kosong (hasil menyalin `.env.example`) terkirim sebagai nama model kosong. Diperbaiki dengan `os.getenv("LLM_MODEL", "").strip() or MODEL_DEFAULT[provider]`.
+- **Modifikasi manual:** tidak ada
+- **Tindak lanjut:** uji dengan API key asli lewat `.env`, lalu sertakan di PR `src/llm_suggest.py` (`Closes #25`). Beri tahu Marshaniswah bahwa `_render_hasil_rekomendasi_ai` dan blok sukses "Terapkan Aksi" ikut diubah.
+- **Commit terkait:** `bc1ba7d` feat: add apply button for each Kora AI suggestion; `8b8de0f` feat: add LLM cleaning suggestions module with Google AI Studio and OpenRouter support (#25) (bagian route OpenRouter)
 
