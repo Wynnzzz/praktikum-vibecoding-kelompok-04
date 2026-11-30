@@ -31,6 +31,8 @@ handle_outliers(action: remove|cap), standardize_text, convert_type(target: int|
 Jangan sarankan aksi lain. Jangan sarankan convert_type ke angka jika pct_numeric_like < 90,
 sebutkan di alasan bahwa sebagian nilai akan menjadi kosong jika tetap dikonversi.
 Urutkan saran: drop_duplicates -> standardize_text -> convert_type -> handle_outliers -> impute.
+Untuk drop_duplicates gunakan "kolom": "(semua)" dan "parameter": {}.
+Aksi tanpa parameter (drop_duplicates, standardize_text) memakai "parameter": {}.
 Maksimal 6 saran. Jika data bersih, kembalikan [].
 Jawab HANYA JSON list: [{"kolom": "...", "aksi": "...", "parameter": {...}, "alasan": "<1 kalimat>"}]
 """
@@ -126,6 +128,17 @@ def _n_outliers_iqr(df: pd.DataFrame, col: Any) -> int | None:
     return int(mask.sum())
 
 
+def _cari_kolom(df: pd.DataFrame | None, col: Any) -> pd.Series | None:
+    """Mengambil kolom ``df``; nama dicocokkan lewat ``str()`` karena
+    ``profile_columns`` mengubah nama kolom angka (mis. 2024 dari Excel) menjadi teks."""
+    if df is None:
+        return None
+    if col in df.columns:
+        return df[col]
+    cocok = [c for c in df.columns if str(c) == str(col)]
+    return df[cocok[0]] if cocok else None
+
+
 def build_summary(
     df: pd.DataFrame | None,
     profile_df: pd.DataFrame,
@@ -148,11 +161,11 @@ def build_summary(
     kolom: list[dict[str, Any]] = []
     for _, baris in profile_df.iterrows():
         col = baris[nama_kolom]
-        seri = df[col] if df is not None and col in df.columns else None
+        seri = _cari_kolom(df, col)
         if ada_n_outliers:
             n_out = _ke_json(baris.get("n_outliers"))
         elif seri is not None:
-            n_out = _n_outliers_iqr(df, col)
+            n_out = _n_outliers_iqr(df, seri.name)
         else:
             n_out = None
         kolom.append(
@@ -326,6 +339,8 @@ def validate_suggestions(raw: str, valid_columns: set[str]) -> list[dict[str, An
         kolom = saran.get("kolom")
         if not isinstance(aksi, str) or aksi not in ALLOWED:
             continue
+        if aksi == "drop_duplicates" and kolom in (None, ""):
+            kolom = KOLOM_SEMUA  # LLM kadang memakai null untuk "seluruh kolom"
         kolom_ok = isinstance(kolom, str) and (
             kolom in valid_columns
             or (aksi == "drop_duplicates" and kolom == KOLOM_SEMUA)
@@ -334,7 +349,8 @@ def validate_suggestions(raw: str, valid_columns: set[str]) -> list[dict[str, An
             continue
         if not _parameter_valid(aksi, saran.get("parameter")):
             continue
-        hasil.append(saran)
+        # Normalisasi agar app.py selalu menerima kolom str & parameter dict.
+        hasil.append({**saran, "kolom": kolom, "parameter": saran.get("parameter") or {}})
     return hasil
 
 
@@ -411,7 +427,7 @@ def suggest_cleaning(
         ringkasan = (
             f"Kora AI menyarankan {len(saran)} langkah berdasarkan ringkasan "
             f"{n_rows:,} baris × {len(profile_df):,} kolom. "
-            "Tinjau dulu sebelum menerapkan di Bagian 3."
+            "Tinjau dulu, lalu tekan Terapkan pada saran yang dipilih."
         )
     else:
         ringkasan = "Kora AI tidak menemukan masalah yang perlu dibersihkan."

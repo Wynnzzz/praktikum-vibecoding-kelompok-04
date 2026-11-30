@@ -415,3 +415,51 @@ def test_call_llm_jawaban_kosong(monkeypatch):
     )
     with pytest.raises(LLMUnavailable, match="tidak mengembalikan jawaban"):
         llm_suggest._call_llm("s", "u")
+
+
+# --- regresi review PR #56 ---------------------------------------------------
+
+
+def test_validate_drop_duplicates_kolom_null_dinormalkan():
+    hasil = validate_suggestions(
+        _raw(
+            {"kolom": None, "aksi": "drop_duplicates", "parameter": {}, "alasan": "a"},
+            {"kolom": "", "aksi": "drop_duplicates", "parameter": {}, "alasan": "b"},
+        ),
+        KOLOM,
+    )
+    assert [s["kolom"] for s in hasil] == ["(semua)", "(semua)"]
+
+
+def test_validate_kolom_null_untuk_aksi_lain_tetap_dibuang():
+    hasil = validate_suggestions(
+        _raw({"kolom": None, "aksi": "standardize_text", "parameter": {}, "alasan": "a"}),
+        KOLOM,
+    )
+    assert hasil == []
+
+
+def test_validate_parameter_null_dinormalkan_jadi_dict_kosong():
+    hasil = validate_suggestions(
+        _raw(
+            {"kolom": "kota", "aksi": "standardize_text", "parameter": None, "alasan": "a"},
+            {"kolom": "(semua)", "aksi": "drop_duplicates", "alasan": "b"},
+        ),
+        KOLOM,
+    )
+    assert [s["parameter"] for s in hasil] == [{}, {}]
+
+
+def test_system_prompt_menyebut_kolom_semua():
+    assert '"(semua)"' in llm_suggest.SYSTEM_PROMPT
+
+
+def test_build_summary_kolom_bernama_angka():
+    from src.profiler import profile_columns
+
+    df = pd.DataFrame({2024: [1.0, 2.0, 3.0, 100.0], 2025: ["A", "a ", "b", "B"]})
+    hasil = build_summary(df, profile_columns(df), 0)
+    per_kolom = {k["kolom"]: k for k in hasil["kolom"]}
+    assert per_kolom["2024"]["n_outliers"] == 1
+    assert per_kolom["2025"]["n_unique_normalized"] == 2
+    assert per_kolom["2025"]["pct_numeric_like"] == 0.0

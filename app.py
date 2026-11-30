@@ -1598,6 +1598,11 @@ def _langkah_dari_saran(item: Any, df: pd.DataFrame) -> Step:
     params = dict(parameter)
     if aksi == "handle_outliers":
         _, lower, upper = detect_outliers(df, kolom, method="iqr", threshold=1.5)
+        if not (math.isfinite(lower) and math.isfinite(upper)):
+            raise ValueError(
+                f"Batas outlier kolom '{kolom_teks}' tidak dapat dihitung "
+                "(kolom tidak memiliki nilai terhingga)."
+            )
         params["lower"] = float(lower)
         params["upper"] = float(upper)
     return Step(action=aksi, column=kolom, params=params)
@@ -1612,6 +1617,9 @@ def _terapkan_saran_ai(idx: int, item: Any, df_current: pd.DataFrame) -> str | N
         step = _langkah_dari_saran(item, df_current)
         df_sesudah = st.session_state["history"].apply(df_current, step)
     except (ValueError, KeyError, TypeError, NotImplementedError) as err:
+        # Jangan biarkan pesan sukses langkah sebelumnya tampil bersama error ini.
+        st.session_state["last_info"] = None
+        st.session_state["last_warning"] = None
         return _format_error(err)
 
     pesan, peringatan = _pesan_hasil_langkah(
