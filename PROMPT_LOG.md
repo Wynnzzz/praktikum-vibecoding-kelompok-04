@@ -1521,5 +1521,5 @@ Hanya pasangan yang memang tercatat di log. Rencana proyek (bagian 9.3) meminta 
 - **Analisis error (jika ada):** pasangan constraint loader yang direncanakan di bagian 9.3 (tanpa vs dengan batasan, kasus `chardet`) tidak pernah dijalankan; pasangan loader yang ada (Entri 5 → 6) memakai teknik lain
 - **Modifikasi manual:** tidak ada
 - **Tindak lanjut:** buka PR `Closes #20` (reviewer: Marshaniswah, Naufal)
-- **Commit terkait:** (diisi setelah commit)
+- **Commit terkait:** `e535377` docs: add technique summary and before/after pairs to PROMPT_LOG (#20)
 
