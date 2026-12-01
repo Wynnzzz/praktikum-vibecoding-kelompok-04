@@ -1691,4 +1691,4 @@ Hanya pasangan yang memang tercatat di log. Rencana proyek (bagian 9.3) meminta 
 - **Analisis error (jika ada):** percobaan `AppTest` pertama tidak menampilkan label model karena `_minta_rekomendasi_ai` di `app.py` menyusun ulang hasil hanya dengan kunci yang sudah dikenal, sehingga kunci `model` terbuang. Diperbaiki dengan meneruskan kunci tersebut.
 - **Modifikasi manual:** tidak ada
 - **Tindak lanjut:** commit merge `main`, lalu commit perbaikan ini dan push ke PR #63. Setelah PR #63 masuk, tes boolean di PR #62 bisa dipersempit menjadi `pytest.raises(ValueError)`.
-- **Commit terkait:** _(isi setelah commit)_
+- **Commit terkait:** `213610f` fix: address PR #63 review (AI step caption, model label) and handle_outliers bool/NaN bounds
