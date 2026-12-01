@@ -72,6 +72,7 @@ Hanya pasangan yang memang tercatat di log. Rencana proyek (bagian 9.3) meminta 
 | 39 | 30 Nov 2026 | Berwyn | Claude (Opus 5.5) | Ringkasan teknik & pasangan sebelum/sesudah di atas PROMPT_LOG (#20) | [lihat #39](#entri-39) | Tabel 10 teknik dari Entri 1–38 dan 5 pasangan sebelum/sesudah yang tercatat, plus 1 baris BELUM ADA (constraint loader) | Berhasil | PR `Closes #20` |
 | 40 | 1 Des 2026 | Naufal | Gemini 4 Neon | Membuat dataset kotor kecil `dirty_sales_id.csv` (#4), `data/README.md`, & tes pengunci | [lihat #40](#entri-40) | CSV 300 baris (`;`, desimal `,`, 5 duplikat, 3 outlier IQR, 4 format tanggal, tipe campur `13` gagal) + `data/README.md` + 2 tes (`234/234` total lulus) | Berhasil | Commit `PROMPT_LOG.md`, push & buka PR `#4` |
 | 41 | 1 Des 2026 | Naufal | Gemini 4 Neon | Generator dataset kotor 50.000 baris (`scripts/generate_dirty_data.py`), dataset publik `titanic.csv`, & tes (#15) | [lihat #41](#entri-41) | Generator deterministik 50k (`~0,43` dtk, di-ignore git), benchmark load+profile+outlier `~1,08` dtk, `titanic.csv` (`891×15`), `data/README.md`, & 5 tes (`239/239` lulus) | Berhasil | Commit `PROMPT_LOG.md`, push `feat/naufal-generator-50k`, buka PR `#15` |
+| 42 | 1 Des 2026 | Naufal | Gemini 4 Carbon / Neon | Merencanakan dan menulis uji silang antarmodul `src/cleaner.py` di `tests/test_crosstest_cleaner.py` (#19) | [lihat #42](#entri-42) | Rencana 6 kelompok uji silang → 14 tes (`loader`/`profiler`/`history`/`compare`/PyArrow/50k + 2 `xfail` kontrak `boolean` & `NaN`) hijau (`253` total) | Berhasil | Commit `PROMPT_LOG.md`, push PR `#62`, tempel tabel hasil di Issue `#19` |
 
 ## Detail
 
@@ -1566,4 +1567,24 @@ Hanya pasangan yang memang tercatat di log. Rencana proyek (bagian 9.3) meminta 
 - **Modifikasi manual:** pengecekan kesesuaian terhadap kriteria penerimaan AC1 (50.000 baris) & AC3 (minimal 2 dataset berbeda) pada spesifikasi tugas.
 - **Tindak lanjut:** commit `PROMPT_LOG.md`, push `feat/naufal-generator-50k`, buka PR `Closes #15` setelah PR #4 di-merge ke `main`.
 - **Commit terkait:** `f4aa74d` feat(data): add 50k dirty dataset generator and titanic public dataset (#15)
+
+### Entri 42
+- **Tanggal:** 1 Des 2026, 09.48 WIB
+- **Anggota:** Naufal
+- **Alat LLM:** Gemini 4 Carbon (perencanaan), Gemini 4 Neon (implementasi)
+- **Teknik:** Role prompting, Chain of thought (langkah demi langkah)
+- **Tujuan prompt:** Menyusun rencana uji silang antarmodul untuk `src/cleaner.py` (Issue #19) terlebih dahulu lalu mengimplementasikannya di `tests/test_crosstest_cleaner.py`
+- **Prompt lengkap:**
+  ```
+  now you're a planner. planning dulu mau dan perlu ngapain aja
+
+  (dilanjutkan:)
+  GO
+  ```
+- **Ringkasan respons:** LLM terlebih dahulu membaca `src/cleaner.py`, `SPEC.md`, dan `tests/test_cleaner.py` untuk menyusun rencana 6 kelompok uji silang (`loader` → `cleaner`, `profiler` ↔ `cleaner`, `History` + `to_pandas_script`, `compare` + PyArrow, edge case kontrak + immutability, dan skala 50.000 baris). Setelah disetujui, LLM melakukan probe edge case lalu menulis 13 tes di `tests/test_crosstest_cleaner.py` (`13/13` lulus dalam `0,75` dtk; `245/245` total `pytest` lulus) serta mendokumentasikan temuan `handle_outliers` pada kolom `boolean` (`TypeError` alih-alih `ValueError`) dan batas `NaN`.
+- **Hasil:** Berhasil
+- **Analisis error (jika ada):** tidak ada error pada skrip uji; ditemukan 1 inkonsistensi kontrak pada `src/cleaner.py:154` (`handle_outliers` belum menolak `bool`/`boolean` dengan `ValueError`) yang dicatat untuk pemilik modul.
+- **Modifikasi manual:** meninjau temuan kontrak dan menyertakan tabel hasil uji silang pada komentar Issue #19.
+- **Tindak lanjut:** commit `PROMPT_LOG.md`, push ke `test/naufal-cleaner-crosstest` (PR #62), lalu lanjut Issue #18 (`TESTING.md` T01–T24 & `README.md`).
+- **Commit terkait:** `a30e0e5` test: add cross-module tests for cleaner.py (#19)
 
