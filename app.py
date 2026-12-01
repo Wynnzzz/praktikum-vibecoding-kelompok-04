@@ -13,10 +13,12 @@ langsung terhadap skor kejernihan data:
 from __future__ import annotations
 
 import base64
+from collections.abc import Mapping
 import copy
 import html
 import importlib
 import math
+import os
 import re
 from pathlib import Path
 from typing import Any
@@ -1431,6 +1433,41 @@ def _normalisasi_daftar_saran(raw: Any) -> list[Any]:
     return []
 
 
+_LLM_SECRET_KEYS: tuple[str, ...] = ("LLM_PROVIDER", "LLM_API_KEY", "LLM_MODEL")
+
+
+def _sinkronkan_secrets_llm(secrets_source: Any | None = None) -> None:
+    """Menyalin konfigurasi LLM dari ``st.secrets`` ke ``os.environ`` secara aman.
+
+    Mendukung kunci top-level maupun blok ``[llm]`` di dashboard Streamlit Community
+    Cloud tanpa mengimpor ``streamlit`` di ``src/``. Variabel lingkungan yang sudah
+    terisi tidak ditimpa, dan ketiadaan ``secrets.toml`` lokal diabaikan tanpa error.
+    """
+    sumber = st.secrets if secrets_source is None else secrets_source
+    try:
+        bagian_llm = sumber.get("llm") if hasattr(sumber, "get") else None
+    except Exception:
+        return
+
+    wadah_list: list[Any] = [sumber]
+    if isinstance(bagian_llm, Mapping):
+        wadah_list.append(bagian_llm)
+
+    for kunci in _LLM_SECRET_KEYS:
+        if os.environ.get(kunci, "").strip():
+            continue
+        for wadah in wadah_list:
+            try:
+                nilai = wadah.get(kunci)
+            except Exception:
+                nilai = None
+            if isinstance(nilai, (str, int, float)) and not isinstance(nilai, bool):
+                nilai_str = str(nilai).strip()
+                if nilai_str:
+                    os.environ[kunci] = nilai_str
+                    break
+
+
 def _minta_rekomendasi_ai(
     laporan: pd.DataFrame,
     n_rows: int,
@@ -1481,6 +1518,8 @@ def _minta_rekomendasi_ai(
                 "menampilkan rekomendasi lokal."
             ),
         )
+
+    _sinkronkan_secrets_llm()
 
     try:
         hasil = fn(

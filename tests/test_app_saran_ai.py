@@ -268,3 +268,65 @@ def test_apptest_undo_aksi_manual_mempertahankan_saran_ai_terbaru(monkeypatch):
     assert saran_kini is not None
     assert len(saran_kini["suggestions"]) == 1
     assert saran_kini["notice"] == app._NOTICE_SARAN_UNDO
+
+
+def test_sinkronkan_secrets_llm_top_level_dan_whitelist(monkeypatch):
+    """Kunci top-level di st.secrets disalin ke os.environ; kunci non-whitelist diabaikan."""
+    import os
+
+    for k in ("LLM_PROVIDER", "LLM_API_KEY", "LLM_MODEL", "SECRET_LAIN"):
+        monkeypatch.delenv(k, raising=False)
+
+    app._sinkronkan_secrets_llm(
+        {
+            "LLM_PROVIDER": " google ",
+            "LLM_API_KEY": " kunci-uji-lokal ",
+            "LLM_MODEL": "gemini-3.5-flash-lite",
+            "SECRET_LAIN": "jangan-disalin",
+        }
+    )
+
+    assert os.environ["LLM_PROVIDER"] == "google"
+    assert os.environ["LLM_API_KEY"] == "kunci-uji-lokal"
+    assert os.environ["LLM_MODEL"] == "gemini-3.5-flash-lite"
+    assert "SECRET_LAIN" not in os.environ
+
+
+def test_sinkronkan_secrets_llm_blok_nested_dan_tidak_timpa_env(monkeypatch):
+    """Mendukung blok [llm] dan tidak menimpa variabel lingkungan yang sudah terisi."""
+    import os
+
+    monkeypatch.setenv("LLM_MODEL", "model-dari-env")
+    monkeypatch.delenv("LLM_PROVIDER", raising=False)
+    monkeypatch.delenv("LLM_API_KEY", raising=False)
+
+    app._sinkronkan_secrets_llm(
+        {
+            "llm": {
+                "LLM_PROVIDER": "google",
+                "LLM_API_KEY": "kunci-uji-nested",
+                "LLM_MODEL": "model-dari-secrets",
+            }
+        }
+    )
+
+    assert os.environ["LLM_PROVIDER"] == "google"
+    assert os.environ["LLM_API_KEY"] == "kunci-uji-nested"
+    assert os.environ["LLM_MODEL"] == "model-dari-env"
+
+
+def test_sinkronkan_secrets_llm_aman_tanpa_file_secrets(monkeypatch):
+    """Tidak melempar error jika secrets.toml lokal tidak ada."""
+    import os
+
+    for k in ("LLM_PROVIDER", "LLM_API_KEY", "LLM_MODEL"):
+        monkeypatch.delenv(k, raising=False)
+
+    class _SecretsKosong:
+        def get(self, _kunci, _default=None):
+            raise FileNotFoundError("No secrets found")
+
+    app._sinkronkan_secrets_llm(_SecretsKosong())
+
+    assert "LLM_API_KEY" not in os.environ
+    assert "LLM_MODEL" not in os.environ
