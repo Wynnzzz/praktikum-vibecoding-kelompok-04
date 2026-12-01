@@ -78,6 +78,7 @@ Hanya pasangan yang memang tercatat di log. Rencana proyek (bagian 9.3) meminta 
 | 45 | 1 Des 2026 | Marshaniswah | Gemini 4 Neon | Memperbaiki bug Undo menghapus sisa saran Kora AI di `app.py` (#58) | [lihat #45](#entri-45) | Menambahkan `ai_suggestion_stack` (snapshot deep copy per langkah) + helper `_pulihkan_saran_setelah_undo` (jaga field `model`, perbarui `notice`, tanpa panggil LLM ulang) + 4 tes unit/`AppTest` regresi (`295/295` pytest lulus) | Berhasil | Push `fix/marsha-undo-keep-ai`, buka PR `Closes #58` (reviewer: Naufal & Berwyn) |
 | 46 | 1 Des 2026 | Naufal | Gemini 4 Carbon / Neon | Merencanakan & menjalankan verifikasi otomatis `T01–T24`, menyusun `TESTING.md` + `scripts/run_qa_t01_t24.py`, dan melengkapi `README.md` (#18) | [lihat #46](#entri-46) | Skrip `scripts/run_qa_t01_t24.py` (`24/24` lulus, `50k` `17,54` dtk, `0` secret), `TESTING.md` (`295` pytest + `T01–T24` + `B01–B06`), update seksi *Pengujian* & *Dataset* `README.md`, plus cek manual browser | Berhasil | Commit `PROMPT_LOG.md` & update manual browser, push `docs/naufal-testing`, buka PR `Closes #18` |
 | 47 | 1 Des 2026 | Marshaniswah | Gemini 4 Neon | Audit kesiapan deploy Linux (Streamlit Community Cloud), jembatan aman `st.secrets` → `os.environ` di `app.py`, & panduan deployment (#26) | [lihat #47](#entri-47) | Audit path/aset/dependensi/`.gitignore` lolos; menambahkan `_sinkronkan_secrets_llm()` di `app.py` (whitelist 3 kunci LLM, dukung top-level & `[llm]`, aman tanpa `secrets.toml`) + 3 unit test (`298/298` pytest lulus) & panduan klik-demi-klik | Berhasil | Push `feat/marsha-deploy-cloud`, buka PR (`Part of #26`), lalu deploy & smoke test URL live di Streamlit Community Cloud |
+| 48 | 1 Des 2026 | Marshaniswah | Gemini 4 Neon | Redesign editorial 12 slide presentasi (`docs/presentasi.pptx` & `.pdf`) berbasis referensi PDF, penyederhanaan poin keynote ±10 menit, & naskah (#22) | [lihat #48](#entri-48) | 12 slide editable beridentitas warna Kora + tipografi condensed (`Bahnschrift SemiBold Condensed` & `Segoe UI`), tata letak editorial variatif, Slide 6 khusus `LIVE DEMO`, data final `TESTING.md` (`298` pytest, `24/24`, `17,54s`), ekspor `presentasi.pdf`, & `naskah_presentasi.md` | Berhasil | Commit `PROMPT_LOG.md`, push `docs/marsha-presentasi`, buka PR `Closes #22` (reviewer: Berwyn & Naufal) |
 
 ## Detail
 
@@ -1839,3 +1840,26 @@ Hanya pasangan yang memang tercatat di log. Rencana proyek (bagian 9.3) meminta 
 - **Modifikasi manual:** tidak ada
 - **Tindak lanjut:** commit `PROMPT_LOG.md`, push branch `feat/marsha-deploy-cloud`, buka PR ke `main` (`Part of #26`), lalu lakukan deployment dan smoke test URL live di Streamlit Community Cloud.
 - **Commit terkait:** `ec2d33e` feat(deploy): sync Streamlit Cloud st.secrets to env for LLM config (#26)
+
+### Entri 48
+- **Tanggal:** 1 Des 2026, 17.06 – 18.50 WIB
+- **Anggota:** Marshaniswah
+- **Alat LLM:** Gemini 4 Neon
+- **Teknik:** Context setting, Constraint prompting, Multimodal (referensi PDF 25 halaman & inspeksi render slide PNG), Iterative refinement
+- **Tujuan prompt:** Mengerjakan Issue #22 — mendesain ulang 12 slide presentasi (`docs/presentasi.pptx` & `docs/presentasi.pdf`) dengan gaya tipografi condensed & tata letak editorial dari PDF referensi sambil mempertahankan palet warna dan maskot Kora, lalu meringkas teks menjadi poin inti presentasi ±10 menit + Slide 6 khusus `LIVE DEMO` beserta `docs/naskah_presentasi.md`
+- **Prompt lengkap:**
+  ```
+  Redesign the uploaded PowerPoint presentation (`presentasi.pptx`) using the uploaded PDF reference (`Blue and White Modern Professional Corporate Presentation.pdf`) as the primary visual and layout inspiration.
+  - Keep the existing color palette (warm cream, soft coral, light aqua, ocean-blue, navy) and Kora mascot illustrations; do NOT copy the reference's blue-and-white palette.
+  - Typography: condensed display sans-serif for headlines/labels, clean sans-serif for body, generous whitespace, editorial asymmetric layouts, vertical image panels, data/statistics highlights, clean numbered timelines, and multi-column grids without excessive rounded cards.
+  - Preserve all technical information, metrics, and evidence across all 12 slides.
+
+  (iterasi penyederhanaan setelah peninjauan slide:)
+  slide 6 itu tulisannya demo aja (karna kita akan langsung demo) dannn ini slidenya masi banyak banget tulisan2nya. untuk durasi presentasi -+ 10 menit dan kayak coba jangan terllau banyakk penjelasan. power point jadi ya tujuannya menunjukkan point2 ajaa dan yg inti2nya
+  ```
+- **Ringkasan respons:** LLM membaca seluruh 25 halaman PDF referensi untuk mengekstrak ritme tipografi condensed dan komposisi editorial, memeriksa font condensed native yang terpasang di Windows (`Bahnschrift SemiBold Condensed` + `Segoe UI`), lalu membangkitkan ulang 12 slide editable dengan `python-pptx` + `Pillow` (mempertahankan palet krem/koral/aqua/navy Kora dan menempatkan Kora selektif di 4 slide utama termasuk triptych 3 panel vertikal pada cover). Setiap slide dirender ke PNG lewat PowerPoint COM untuk inspeksi visual sehingga beberapa benturan jarak judul (Slide 3, 7, 9) diperbaiki sebelum iterasi kedua meringkas ~60% teks menjadi poin inti ±10 menit, mengubah Slide 6 menjadi slide transisi ikonik `LIVE DEMO`, memperbarui Slide 11 dengan data final `TESTING.md` (`298` pytest, `24/24` `T01–T24`, `17,54s`, `6/6` bug), mengekspor `docs/presentasi.pdf`, dan menyelaraskan `docs/naskah_presentasi.md`.
+- **Hasil:** Berhasil
+- **Analisis error (jika ada):** Inspeksi visual render v1 menemukan teks judul 3 baris di Slide 7 menumpuk subjudul, garis timeline Slide 3 memotong angka `01–05`, dan footer Slide 9 melintasi batas panel kiri — seluruhnya diperbaiki dan diverifikasi ulang lewat render PNG v2–v4. Penulisan ulang sempat terkena `PermissionError` saat berkas terbuka di PowerPoint lalu berhasil disimpan setelah berkas ditutup.
+- **Modifikasi manual:** Marshaniswah meninjau langsung hasil slide di PowerPoint, memberikan arahan penyederhanaan teks ±10 menit, dan meminta Slide 6 dijadikan slide transisi khusus demo.
+- **Tindak lanjut:** commit `PROMPT_LOG.md`, push branch `docs/marsha-presentasi`, dan buka PR ke `main` dengan `Closes #22` (reviewer: Berwyn & Naufal).
+- **Commit terkait:** `51cf83b` docs(slides): add 12-slide editorial presentation (pptx/pdf) and speaker script (#22)
