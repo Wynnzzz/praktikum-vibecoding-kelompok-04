@@ -1,5 +1,33 @@
 # Prompt Log — Kelompok 04
 
+## Teknik yang Diterapkan
+Disusun hanya dari kolom **Teknik** dan isi setiap entri di bawah (Entri 1–38). Satu entri bisa memakai lebih dari satu teknik.
+
+| Teknik | Nomor entri | Contoh singkat penggunaannya |
+|---|---|---|
+| Role prompting | 1, 3, 10, 11, 13, 14, 15, 16, 17, 19, 24, 27, 30, 32, 35, 36 | Entri 1: "Kamu adalah senior Python developer yang ahli pandas dan menulis kode yang mudah diuji." |
+| Context setting | 1, 2, 3, 6, 7, 9, 10, 11, 12, 13, 14, 15, 16, 17, 19, 21, 22, 23, 24, 25, 28, 30, 31, 32, 33, 35, 36 | Entri 22: implementasi `detect_outliers` "sesuai hasil audit Entri 21"; Entri 28 melanjutkan tabel temuan Entri 27 |
+| Constraint prompting | 1, 2, 3, 7, 9, 10, 11, 12, 13, 14, 15, 18, 20, 22, 25, 27, 28, 29, 30, 32, 33, 35, 36 | Entri 27: "JANGAN menulis ulang kodenya"; Entri 29: hanya pandas dan openpyxl |
+| Output formatting | 1, 2, 3, 10, 11, 13, 14, 15, 27, 29, 30, 32, 35, 36 | Entri 2: "Format jawaban: HANYA fungsi baru dan tes pytest baru untuk ditambahkan"; Entri 27: jawaban berupa tabel No / Fungsi / Masalah / Tingkat / Saran perbaikan |
+| Few-shot | 6, 9, 10, 12, 13, 15, 30, 31, 32, 34 | Entri 9: "Contoh yang HARUS dipenuhi" untuk `standardize_text`; Entri 6: menyertakan contoh input gagal dari review PR #35 |
+| Chain of thought | 7, 18, 19, 21, 24, 26 | Entri 7: "Sebelum menulis kode, sebutkan dulu dalam poin singkat" perlakuan NaN, `lower > upper`, dan tes; Entri 19/21/24: audit rencana sebelum menulis kode |
+| Self-review | 11, 18, 20, 21, 23, 26, 27, 35 | Entri 27: LLM meninjau `src/cleaner.py` dan menemukan 13 masalah (1 tinggi, 4 sedang, 8 rendah); Entri 11: meninjau `app.py` hasil Entri 4 dan menemukan 5 celah |
+| Iterative refinement | 6, 13, 14, 20, 22, 25, 26, 31, 33, 34, 37, 38 | Entri 6, 13, 14, 31, 38: memperbaiki temuan review PR; Entri 33: beberapa iterasi tampilan UI |
+| Umpan balik multimodal (screenshot) | 33 | Entri 33: "Iterasi 3 — Umpan balik multimodal (melampirkan screenshot halaman awal)" |
+| Prompt singkat tanpa teknik (baseline) | 4, 5, 8 | Entri 8: permintaan singkat `standardize_text` tanpa contoh, batasan, maupun konteks proyek, sengaja dibuat sebagai pembanding Entri 9 |
+
+## Perbandingan Sebelum vs Sesudah
+Hanya pasangan yang memang tercatat di log. Rencana proyek (bagian 9.3) meminta empat pasangan: constraint (loader), few-shot (`standardize_text`), chain of thought (profiler), dan self-review (cleaner).
+
+| Pasangan | Entri sebelum | Entri sesudah | Apa yang berubah | Pelajaran |
+|---|---|---|---|---|
+| Few-shot — `standardize_text` | 8 (baseline tanpa teknik) | 9 (few-shot + constraint + context) | Pada 5 contoh data `kota`, kedua versi sama-sama benar. Entri 8 hanya menghasilkan fungsi tanpa tes. Entri 9 menghasilkan 10 tes pytest yang mengunci `strip=False`, angka float (`123.0` → `"123"`), kolom tidak ada, dan input tidak berubah; nilai kosong menjadi NaN, konsisten dengan fungsi cleaner lain (Entri 8: `<NA>`). | Hasil yang benar pada contoh belum berarti perilakunya terkunci. Contoh wajib + tes membuat perilaku tepi eksplisit (Entri 9, analisis). |
+| Self-review — `src/cleaner.py` | 27 (self-review, tanpa menulis ulang kode) | 28 (perbaikan temuan tinggi–sedang) | Entri 27 menemukan 13 masalah lewat 21 kasus uji tepi (mis. `impute` mean pada `Int64` melempar `TypeError`, `20261127` terbaca sebagai 1970). Entri 28 menulis 12 tes lebih dulu (9 gagal sebelum perbaikan), lalu memperbaiki `impute`, `convert_type` int, dan `convert_type` datetime. | Batasan "JANGAN menulis ulang kodenya" membuat jawaban fokus pada temuan, sehingga perbaikan bisa dipilih berdasarkan tingkat risiko (Entri 27, analisis). |
+| Self-review — `app.py` | 4 (prompt singkat "03 dulu") | 11 (self-review terstruktur) | Entri 4 menghasilkan kerangka cepat dengan 5 celah: `cp1252` tertinggal, state lama tidak di-reset, `handle_outliers` mengizinkan kolom teks + batas `0.0`, potensi `StreamlitDuplicateElementId`, `undo()` tanpa `.copy()`. Entri 11 menemukan dan menutup kelimanya, terverifikasi `AppTest`. | Prompt singkat cepat untuk kerangka awal, tetapi meninggalkan celah yang baru tertangkap lewat self-review terstruktur (Entri 11, analisis). |
+| Contoh kasus gagal — `src/loader.py` | 5 (prompt singkat) | 6 (iterative refinement + context + few-shot contoh input gagal) | Entri 5: 1 tes gagal pada run pertama, lalu 4 kasus data berubah diam-diam ditemukan saat review PR #35. Entri 6 memperbaiki keempatnya plus 2 catatan minor, menambah 5 tes regresi (38 passed). | Prompt singkat tanpa daftar edge case melewatkan kasus format Indonesia (Entri 5). Menyertakan contoh input gagal dan akar penyebab membuat perbaikan tepat dalam satu iterasi (Entri 6). |
+| Chain of thought — `src/profiler.py` & `src/compare.py` | 19, 21, 24 (audit/rencana sebelum menulis kode) | 20, 22, 25 (implementasi berdasarkan audit) | Audit menemukan masalah sebelum kode ditulis: 5 potensi masalah (Entri 19), 5 penajaman desain + 1 bug silang `handle_outliers` `Int64` (Entri 21), 4 celah desain (Entri 24). Implementasinya lalu lulus 127, 138, dan 156 tes total (Entri 20, 22, 25). | Audit sebelum kode menangkap masalah lebih awal (Entri 19, 24), tetapi belum semuanya: Entri 20 masih menemukan 2 celah tambahan lewat audit adversarial. **Catatan:** log tidak memuat entri pembanding "langsung minta kode tanpa rencana" untuk profiler, jadi ini perbandingan rencana → implementasi, bukan tanpa CoT → dengan CoT. |
+| Constraint — loader tanpa vs dengan batasan (rencana 9.3 no. 1) | BELUM ADA | BELUM ADA | Tidak ada entri loader tanpa batasan yang dibandingkan dengan versi berbatasan (mis. kasus `chardet`) di log. Pasangan loader yang tercatat adalah Entri 5 → 6 di atas, dengan teknik berbeda. | BELUM ADA |
+
 ## Ringkasan
 | No | Tanggal | Anggota | Alat LLM | Tujuan Prompt | Prompt | Ringkasan Respons | Hasil | Tindak Lanjut |
 |---|---|---|---|---|---|---|---|---|
@@ -41,7 +69,8 @@
 | 36 | 30 Nov 2026 | Berwyn | Claude (Opus 5.5) | Membuat `src/llm_suggest.py` + tes untuk saran LLM (#25) dan menyesuaikannya dengan slot UI PR #55 | [lihat #36](#entri-36) | `build_summary` (metrik `n_unique_normalized`, `pct_numeric_like`, `n_outliers`), `get_suggestions` via `google-genai`, `validate_suggestions`, dan `suggest_cleaning` sesuai kontrak `app.py`; `214` pytest lulus | Berhasil | Buka PR setelah #55 di-merge (`Closes #25`) |
 | 37 | 30 Nov 2026 | Berwyn | Claude (Opus 5.5) | Tombol "Terapkan" pada tiap saran Kora AI & route OpenRouter di `src/llm_suggest.py` (#25) | [lihat #37](#entri-37) | Saran LLM diterapkan lewat `History.apply` (masuk log, bisa Undo & diekspor; batas outlier dihitung ulang IQR); `LLM_PROVIDER` = `google`/`openrouter`, bug `LLM_MODEL` kosong diperbaiki; `221` pytest & `AppTest` lulus | Berhasil | Uji dengan key asli, sertakan di PR `llm_suggest` (`Closes #25`) |
 | 38 | 30 Nov 2026 | Berwyn | Claude (Opus 5.5) | Memperbaiki temuan review PR #56 (batas NaN, kolom/parameter null, kolom bernama angka, banner lama) | [lihat #38](#entri-38) | Normalisasi `kolom`/`parameter` null di `validate_suggestions`, `SYSTEM_PROMPT` menyebut `"(semua)"`, guard batas tak terhingga & reset banner di `app.py`, 11 tes regresi; `232` pytest & `AppTest` lulus | Berhasil | Push & minta review ulang Marshaniswah |
-| 39 | 29 Nov 2026 | Naufal | Gemini 4 Neon | Membuat dataset kotor kecil `dirty_sales_id.csv` (#4), `data/README.md`, & tes pengunci | [lihat #39](#entri-39) | CSV 300 baris (`;`, desimal `,`, 5 duplikat, 3 outlier IQR, 4 format tanggal, tipe campur `13` gagal) + `data/README.md` + 2 tes (`234/234` total lulus) | Berhasil | Commit `PROMPT_LOG.md`, push & buka PR `#4` |
+| 39 | 30 Nov 2026 | Berwyn | Claude (Opus 5.5) | Ringkasan teknik & pasangan sebelum/sesudah di atas PROMPT_LOG (#20) | [lihat #39](#entri-39) | Tabel 10 teknik dari Entri 1–38 dan 5 pasangan sebelum/sesudah yang tercatat, plus 1 baris BELUM ADA (constraint loader) | Berhasil | PR `Closes #20` |
+| 40 | 29 Nov 2026 | Naufal | Gemini 4 Neon | Membuat dataset kotor kecil `dirty_sales_id.csv` (#4), `data/README.md`, & tes pengunci | [lihat #40](#entri-40) | CSV 300 baris (`;`, desimal `,`, 5 duplikat, 3 outlier IQR, 4 format tanggal, tipe campur `13` gagal) + `data/README.md` + 2 tes (`234/234` total lulus) | Berhasil | Commit `PROMPT_LOG.md`, push & buka PR `#4` |
 
 ## Detail
 
@@ -1470,6 +1499,32 @@
 - **Commit terkait:** `30b5cea` fix: address PR #56 review (NaN outlier bounds, null kolom/parameter, numeric column names)
 
 ### Entri 39
+- **Tanggal:** 30 Nov 2026
+- **Anggota:** Berwyn Izzut Taghyir
+- **Alat LLM:** Claude (Claude Code, model Opus 5.5)
+- **Teknik:** Constraint prompting ("TANPA menambah fakta yang tidak ada di log", "BELUM ADA (jangan dikarang)"), Output formatting (kolom tabel ditentukan)
+- **Tujuan prompt:** menyusun ringkasan teknik dan pasangan sebelum/sesudah di bagian atas `PROMPT_LOG.md` (Issue #20, rencana bagian 9.3) hanya dari isi log
+- **Prompt lengkap:**
+  ```
+  Berikut PROMPT_LOG.md kelompok kami:
+
+  Buat dua bagian ringkasan TANPA menambah fakta yang tidak ada di log:
+  1. Tabel "Teknik yang Diterapkan": | Teknik | Nomor entri | Contoh singkat penggunaannya |
+  2. Daftar pasangan "Sebelum vs Sesudah" yang memang ada di log, dengan kolom
+     | Pasangan | Entri sebelum | Entri sesudah | Apa yang berubah | Pelajaran |
+  Jika suatu teknik belum punya contoh, tulis "BELUM ADA" (jangan dikarang).
+  ```
+- **Ringkasan respons:** LLM membaca kolom **Teknik** Entri 1–38 dengan skrip untuk memetakan teknik ke nomor entri, lalu membaca isi entri pasangan (4, 5, 6, 8, 9, 11, 19–22, 24, 25, 27, 28) dan mengutip contoh dari prompt asli. Hasilnya dua bagian di atas tabel Ringkasan:
+  - **Teknik yang Diterapkan:** 10 baris, termasuk umpan balik multimodal (Entri 33) dan prompt singkat tanpa teknik (Entri 4, 5, 8).
+  - **Perbandingan Sebelum vs Sesudah:** 5 pasangan yang tercatat (8 → 9, 27 → 28, 4 → 11, 5 → 6, dan 19/21/24 → 20/22/25), plus 1 baris BELUM ADA untuk pasangan constraint loader versi rencana 9.3.
+  - Pasangan chain of thought diberi catatan bahwa log tidak memuat pembanding "langsung minta kode tanpa rencana", sehingga perbandingannya rencana → implementasi.
+- **Hasil:** Berhasil; setiap angka dan kutipan dicocokkan ulang dengan isi entri
+- **Analisis error (jika ada):** pasangan constraint loader yang direncanakan di bagian 9.3 (tanpa vs dengan batasan, kasus `chardet`) tidak pernah dijalankan; pasangan loader yang ada (Entri 5 → 6) memakai teknik lain
+- **Modifikasi manual:** tidak ada
+- **Tindak lanjut:** buka PR `Closes #20` (reviewer: Marshaniswah, Naufal)
+- **Commit terkait:** `e535377` docs: add technique summary and before/after pairs to PROMPT_LOG (#20)
+
+### Entri 40
 - **Tanggal:** 29 Nov 2026, 16.44 WIB
 - **Anggota:** Naufal
 - **Alat LLM:** Gemini 4 Neon
