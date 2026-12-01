@@ -33,7 +33,7 @@
   4. **Saran Kora AI (`#25`):** Google AI Studio / OpenRouter berbasis ringkasan agregat + fallback lokal aman.
 
 ## Slide 6 — LIVE DEMO (3:30 – 8:00 | Marshaniswah + dukungan Berwyn/Naufal)
-> **Persiapan sebelum maju:** pastikan `streamlit run app.py` (atau URL Streamlit Cloud) sudah terbuka dan `.env` / Secrets terisi `LLM_MODEL=gemini-3.5-flash-lite` (mode fallback tetap siap bila jaringan terkendala).
+> **Persiapan sebelum maju:** buka aplikasi live **https://kora-data-cleaner.streamlit.app** (atau backup lokal `streamlit run app.py` dengan `.env` terisi `LLM_MODEL=gemini-3.5-flash-lite`; mode fallback tetap siap bila jaringan terkendala).
 1. **Unggah `data/sample/dirty_sales_id.csv`** (`300 × 11`, pemisah `;`, pilih desimal `,`) → tunjukkan Panggung Kejernihan Laut, 5 duplikat, dan 3 outlier IQR pada kolom `jumlah` (`250, 350, 500`) (F1–F3).
 2. **Klik "Minta Rekomendasi Pembersihan AI"** → tunjukkan saran Kora AI muncul dalam `~4` detik, klik **Terapkan** pada `drop_duplicates`, lalu klik **Undo Langkah Terakhir** untuk membuktikan data & sisa saran AI pulih tanpa memanggil API ulang (F4–F5, `#58`).
 3. Terapkan beberapa aksi pembersihan (`drop_duplicates`, `standardize_text` pada `kota`, `convert_type` `total_bayar` → `float` yang melaporkan tepat `13` nilai gagal, `handle_outliers` `cap` pada `jumlah`, `impute` `median`).
@@ -67,4 +67,4 @@
 - Tegaskan pemenuhan **AC1** (`dirty_sales_50k.csv`), **AC2** (`compare_summary`/`compare_reports`), dan **AC3** (`dirty_sales_id.csv` & `titanic.csv`).
 
 ## Slide 12 — Penutup, Refleksi & Tautan (12:20 – 13:00 | Marshaniswah)
-- Tutup dengan 3 refleksi utama (*spesifikasi dulu*, *LLM adalah rekan bukan pengganti uji*, *iterasi terukur*), tampilkan tautan repositori GitHub (+ tautan live deployment Streamlit Cloud), dan buka sesi tanya jawab (±2 menit tersisa untuk Q&A).
+- Tutup dengan 3 refleksi utama (*spesifikasi dulu*, *LLM adalah rekan bukan pengganti uji*, *iterasi terukur*), tampilkan tautan repositori GitHub dan aplikasi live **https://kora-data-cleaner.streamlit.app**, lalu buka sesi tanya jawab (±2 menit tersisa untuk Q&A).
