@@ -20,5 +20,8 @@ Thumbs.db
 # File sementara Excel
 ~$*.xlsx
 
+# Dataset besar hasil generator (dibangkitkan ulang via scripts/generate_dirty_data.py)
+data/sample/dirty_sales_50k.csv
+
 # File uji sementara (scripts/buat_file_uji.py)
 tmp_uji/
