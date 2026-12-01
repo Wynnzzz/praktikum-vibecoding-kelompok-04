@@ -1527,6 +1527,8 @@ def _minta_rekomendasi_ai(
         md_clean = md_val.strip() if isinstance(md_val, str) and md_val.strip() else None
         notice_val = hasil.get("notice")
         notice_clean = str(notice_val).strip() if notice_val else None
+        model_val = hasil.get("model")
+        model_clean = str(model_val).strip() if model_val else None
 
         if not summary and not suggestions and not md_clean and not notice_clean:
             return _rekomendasi_fallback_lokal(
@@ -1542,6 +1544,7 @@ def _minta_rekomendasi_ai(
             "suggestions": suggestions,
             "markdown": md_clean,
             "notice": notice_clean,
+            "model": model_clean,
         }
     return _rekomendasi_fallback_lokal(
         laporan,
@@ -1727,6 +1730,13 @@ def _render_hasil_rekomendasi_ai(
     notice = hasil.get("notice")
     if notice:
         st.info(str(notice))
+
+    model = hasil.get("model")
+    if sumber == "llm" and model:
+        st.caption(
+            f"Model yang digunakan saat ini: `{model}`. "
+            "Pilihan model dapat memengaruhi kualitas dan jumlah saran."
+        )
 
 
 # =============================================================================
@@ -2137,6 +2147,11 @@ def main() -> None:
         st.caption(
             "Privasi aman: hanya mengirim ringkasan laporan kualitas "
             "(bukan data mentah). Otomatis memakai fallback bila API key belum diatur."
+        )
+        st.caption(
+            "Rekomendasi AI disusun bertahap sesuai kondisi data saat ini. Klik "
+            "**Minta Rekomendasi Pembersihan AI** lagi setelah menerapkan beberapa "
+            "perubahan atau Undo untuk memperbarui saran."
         )
 
     if st.session_state["ai_suggestion"] is not None:

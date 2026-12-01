@@ -73,6 +73,8 @@ Hanya pasangan yang memang tercatat di log. Rencana proyek (bagian 9.3) meminta 
 | 40 | 1 Des 2026 | Naufal | Gemini 4 Neon | Membuat dataset kotor kecil `dirty_sales_id.csv` (#4), `data/README.md`, & tes pengunci | [lihat #40](#entri-40) | CSV 300 baris (`;`, desimal `,`, 5 duplikat, 3 outlier IQR, 4 format tanggal, tipe campur `13` gagal) + `data/README.md` + 2 tes (`234/234` total lulus) | Berhasil | Commit `PROMPT_LOG.md`, push & buka PR `#4` |
 | 41 | 1 Des 2026 | Naufal | Gemini 4 Neon | Generator dataset kotor 50.000 baris (`scripts/generate_dirty_data.py`), dataset publik `titanic.csv`, & tes (#15) | [lihat #41](#entri-41) | Generator deterministik 50k (`~0,43` dtk, di-ignore git), benchmark load+profile+outlier `~1,08` dtk, `titanic.csv` (`891×15`), `data/README.md`, & 5 tes (`239/239` lulus) | Berhasil | Commit `PROMPT_LOG.md`, push `feat/naufal-generator-50k`, buka PR `#15` |
 | 42 | 1 Des 2026 | Naufal | Gemini 4 Carbon / Neon | Merencanakan dan menulis uji silang antarmodul `src/cleaner.py` di `tests/test_crosstest_cleaner.py` (#19) | [lihat #42](#entri-42) | Rencana 6 kelompok uji silang → 14 tes (`loader`/`profiler`/`history`/`compare`/PyArrow/50k + 2 `xfail` kontrak `boolean` & `NaN`) hijau (`253` total) | Berhasil | Commit `PROMPT_LOG.md`, push PR `#62`, tempel tabel hasil di Issue `#19` |
+| 43 | 1 Des 2026 | Berwyn | Claude (Opus 5.5) | Memperbaiki saran Kora AI yang tidak tepat (`standardize_text` tak muncul, `impute(mode)` pada tanggal/nama, `cap` pada outlier >10%) | [lihat #43](#entri-43) | 5 metrik teks baru di `build_summary`, aturan domain di `SYSTEM_PROMPT`, penjagaan kode `_terapkan_aturan_domain` + logging, 21 tes baru; `255` pytest lulus | Berhasil | PR ke `main` dari `fix/berwyn-llm-domain-rules` |
+| 44 | 1 Des 2026 | Berwyn | Claude (Opus 5.5) | Menindaklanjuti PR #63 (saran UX Naufal, nomor entri) & 2 temuan uji silang `handle_outliers` dari PR #62 | [lihat #44](#entri-44) | Caption "bertahap" & label model di UI, `model_aktif()`, `handle_outliers` menolak kolom boolean & batas `NaN`, Entri 42 → 43; 17 tes baru, `277` pytest & `AppTest` lulus | Berhasil | Push ke `fix/berwyn-llm-domain-rules` (PR #63) |
 
 ## Detail
 
@@ -1588,3 +1590,126 @@ Hanya pasangan yang memang tercatat di log. Rencana proyek (bagian 9.3) meminta 
 - **Tindak lanjut:** commit `PROMPT_LOG.md`, push ke `test/naufal-cleaner-crosstest` (PR #62), lalu lanjut Issue #18 (`TESTING.md` T01–T24 & `README.md`).
 - **Commit terkait:** `a30e0e5` test: add cross-module tests for cleaner.py (#19)
 
+### Entri 43
+- **Tanggal:** 1 Des 2026
+- **Anggota:** Berwyn Izzut Taghyir
+- **Alat LLM:** Claude (Claude Code, model Opus 5.5)
+- **Teknik:** Role prompting, Context setting, Constraint prompting, Output formatting, Iterative refinement (iterasi 2 menambah aturan setelah LLM menunjukkan celah)
+- **Tujuan prompt:** memperbaiki `src/llm_suggest.py` agar saran Kora AI pada `dirty_sales_id.csv` tepat: `standardize_text` muncul untuk teks kotor, `impute(mode)` tidak dipakai pada kolom tanggal/identitas, dan `handle_outliers` tidak disarankan bila outlier > 10% baris
+- **Prompt lengkap:**
+  1. Iterasi 1:
+  ```
+  Kamu adalah senior Python developer yang teliti. Saya butuh perbaikan KODE untuk
+  src/llm_suggest.py, bukan saran pembersihan data.
+
+  KONTEKS
+  Aplikasi Streamlit "Asisten Pembersihan Data". src/llm_suggest.py membuat ringkasan
+  kualitas (build_summary), mengirimnya ke Gemini dengan SYSTEM_PROMPT, lalu memvalidasi
+  jawaban. File saat ini gunakan repo dari PR paling akhir.
+
+  MASALAH (dari laporan penguji, data: dirty_sales_id.csv setelah dibersihkan sebagian)
+  LLM mengembalikan 6 saran: impute(mode) pada tanggal, nama_pelanggan, kota, kategori;
+  handle_outliers(cap) pada jumlah dan harga_satuan (34 dari 295 baris = 11,5% outlier,
+  kemungkinan harga sah). standardize_text tidak disarankan untuk nama_pelanggan dan
+  produk, padahal nilainya seperti " lukman hakim " dan " Teh Tarik ".
+
+  ANALISIS SAYA (koreksi jika salah)
+  1. build_summary hanya menandai teks kotor jika n_unique_normalized < n_unique. Bila
+     setiap nilai unik hanya punya satu versi kotor, kedua angka sama sehingga masalahnya
+     tidak terlihat.
+  2. SYSTEM_PROMPT tidak punya aturan domain dan mengizinkan sampai 6 saran, sehingga LLM
+     cenderung "mengisi kuota".
+  3. Aturan hanya di prompt tidak cukup kuat; perlu penjagaan di kode.
+
+  YANG HARUS DIUBAH
+  A. build_summary: tambahkan metrik untuk kolom teks (kolom lain bernilai None), semua
+     berupa angka/boolean, TANPA isi baris mentah:
+     - pct_dirty_whitespace: persen nilai terisi yang berubah setelah
+       re.sub(r"\s+", " ", v.strip())
+     - case_inconsistent: True jika di antara nilai terisi ada lebih dari satu gaya
+       huruf (semua kecil / SEMUA BESAR / Huruf Awal Besar)
+     - pct_date_like: persen nilai terisi yang bisa di-parse pd.to_datetime(errors="coerce",
+       dayfirst=True)
+     - unique_ratio: n_unique / jumlah nilai terisi (dibulatkan 2 desimal)
+
+  B. SYSTEM_PROMPT: perbarui dengan aturan berikut, tetap ringkas:
+     - Sarankan standardize_text bila n_unique_normalized < n_unique ATAU
+       pct_dirty_whitespace > 0 ATAU case_inconsistent bernilai true.
+     - Jangan sarankan impute(mode) untuk kolom tanggal (pct_date_like >= 80) atau kolom
+       identitas/nama (unique_ratio >= 0.8). Untuk kolom seperti itu dengan
+       pct_missing <= 5, sarankan impute(drop) atau tidak usah disarankan.
+     - Jangan sarankan handle_outliers bila n_outliers > 10% dari n_baris; anggap itu
+       variasi yang sah.
+     - Jangan memaksakan jumlah saran: berikan hanya saran yang benar-benar diperlukan
+       (boleh 1-3 atau []), maksimal 6.
+     - Pertahankan urutan: drop_duplicates -> standardize_text -> convert_type ->
+       handle_outliers -> impute, dan format jawaban JSON yang sudah ada.
+
+  C. Penjagaan di kode: setelah validasi format yang sudah ada, buang saran yang melanggar
+     dua aturan domain di B (impute(mode) pada kolom tanggal/identitas; handle_outliers
+     saat outlier > 10% baris), memakai nilai dari summary. Catat alasan pembuangan ke
+     logging (logger modul, level INFO).
+
+  BATASAN
+  - JANGAN mengubah signature fungsi publik yang sudah dipanggil app.py. Jika aturan C
+    butuh summary, terapkan di dalam get_suggestions atau lewat fungsi privat baru.
+  - Hanya pandas, numpy, re, json, logging, dan SDK yang sudah dipakai. Tanpa library baru.
+  - Semua tes lama harus tetap lulus.
+
+  TES BARU (tests/test_llm_suggest.py, tanpa memanggil API; mock _call_llm)
+  1. Kolom [" lukman hakim ", "citra lestari"]: n_unique == n_unique_normalized, tetapi
+     pct_dirty_whitespace > 0.
+  2. Kolom ["Kopi Susu", "teh tarik", "ES JERUK"]: case_inconsistent bernilai True.
+  3. Payload json.dumps(build_summary(...)) tidak memuat satu pun nilai sel dari df.
+  4. LLM (mock) mengembalikan impute(mode) untuk kolom tanggal -> saran itu dibuang.
+  5. LLM (mock) mengembalikan handle_outliers untuk kolom dengan outlier 34 dari 295 baris
+     -> saran itu dibuang; untuk kolom dengan outlier 3 dari 295 -> dipertahankan.
+
+  FORMAT JAWABAN
+  1. Tiga poin singkat: apakah analisis saya benar, dan apa yang kamu ubah.
+  2. Diff (unified diff) untuk src/llm_suggest.py dan tests/test_llm_suggest.py saja.
+  ```
+  2. Iterasi 2, setelah LLM melaporkan bahwa aturan `unique_ratio >= 0.8` tidak mengenai `nama_pelanggan` (rasio 0,04) dan bertanya apakah perlu aturan tambahan:
+  ```
+  Ya, tambah aturan
+  ```
+- **Ringkasan respons:**
+  - Iterasi 1: LLM memeriksa analisis dengan data asli (295 baris setelah duplikat dibuang). Poin 1–3 benar, dengan dua koreksi: aturan `unique_ratio` tidak mengenai `nama_pelanggan`, dan dari 34 outlier hanya `harga_satuan` yang 11,5% (`jumlah` hanya 3). LLM juga menemukan bahwa `pd.to_datetime(errors="coerce", dayfirst=True)` di pandas 3 hanya membaca 1 dari 4 format tanggal, sehingga memakai `format="mixed"`. Perubahan:
+    - `build_summary` menambah `pct_dirty_whitespace`, `case_inconsistent`, `pct_date_like`, dan `unique_ratio` (None untuk kolom non-teks, tanpa isi sel).
+    - `SYSTEM_PROMPT` memuat aturan `standardize_text`, larangan `impute(mode)` untuk kolom tanggal/identitas, batas outlier 10%, dan "boleh 1-3 atau []".
+    - Fungsi privat `_terapkan_aturan_domain` dipanggil di dalam `get_suggestions` dan mencatat saran yang dibuang dengan `logger.info`; signature publik tidak berubah.
+  - Iterasi 2: metrik `kolom_identitas` dari nama kolom (kata utuh seperti `nama`, `id`, `pelanggan`, `email`), dipakai di `SYSTEM_PROMPT` dan penjagaan kode.
+- **Hasil:** Berhasil.
+  - `python -m pytest`: 255 passed (21 tes baru).
+  - 6 saran dari laporan penguji diuji ulang lewat penjagaan kode: `impute(mode)` pada `tanggal` dan `nama_pelanggan` serta `cap` pada `harga_satuan` dibuang; `impute(mode)` pada `kota`/`kategori` dan `cap` pada `jumlah` dipertahankan.
+  - Pada `dirty_sales_id.csv`, `nama_pelanggan` (12/12) dan `produk` (10/10) kini terdeteksi kotor lewat `pct_dirty_whitespace` (58,6 dan 47,5) dan `case_inconsistent`.
+- **Analisis error (jika ada):**
+  - Tes lama `test_suggest_cleaning_format_kontrak` gagal karena saran `cap` di dalamnya memakai 1 outlier dari 5 baris (20%), yang sekarang dibuang aturan 10%. Tes itu menguji format label, sehingga `n_rows` diubah dari 5 menjadi 20 (1/20 = 5%).
+  - Batasan "tanpa isi baris mentah" tetap terjaga: tes payload memeriksa 15 nilai sel tidak muncul di JSON.
+- **Modifikasi manual:** tidak ada
+- **Tindak lanjut:** commit ke `fix/berwyn-llm-domain-rules`, buka PR ke `main`, uji ulang tombol "Minta Rekomendasi Pembersihan AI" dengan API key. Catatan: `case_inconsistent` juga true pada `total_bayar` (berisi teks seperti `abc` dan `Rp 50.000`), dan kata `nama` ikut menandai kolom seperti `nama_produk`.
+- **Commit terkait:** `dca6d59` fix: domain rules for AI cleaning suggestions (text metrics, prompt rules, code guard)
+
+### Entri 44
+- **Tanggal:** 1 Des 2026
+- **Anggota:** Berwyn Izzut Taghyir
+- **Alat LLM:** Claude (Claude Code, model Opus 5.5)
+- **Teknik:** Iterative refinement berbasis review (LLM membaca komentar PR, memverifikasi temuan, lalu memperbaikinya)
+- **Tujuan prompt:** menindaklanjuti komentar Naufal di PR #63 (2 caption UX dan penyesuaian nomor entri PROMPT_LOG) sekaligus memperbaiki 2 temuan kontrak `handle_outliers` dari uji silang Naufal di PR #62
+- **Prompt lengkap:**
+  ```
+  biarin aja deh, sekarang perbaiki yang diminta di PR #63 dan perbaiki juga masalah tadi yg belum dibenerin
+  ```
+- **Ringkasan respons:**
+  - Menggabungkan `main` ke branch PR #63 dan menyelesaikan konflik `PROMPT_LOG.md`: entri saya diubah dari 42 menjadi **43**, karena 41 sudah di-merge (PR #61) dan 42 dipakai Naufal (PR #62).
+  - `app.py`: caption "Rekomendasi AI disusun bertahap ..." di samping tombol, dan caption "Model yang digunakan saat ini: `provider / model`" di bawah hasil saran LLM (tidak tampil pada fallback lokal). Kunci `model` juga diteruskan oleh `_minta_rekomendasi_ai`.
+  - `src/llm_suggest.py`: fungsi publik baru `model_aktif()` (tanpa API key), dan `suggest_cleaning` menambah kunci `model` pada hasilnya.
+  - `src/cleaner.py`: `handle_outliers` kini menolak kolom `bool`/`boolean` dengan `ValueError` (sebelumnya `TypeError` dari pandas), serta menolak batas `NaN`/`None` (sebelumnya `cap`/`remove` diam-diam tidak mengubah apa pun). Batas `±inf` tetap boleh.
+  - 17 tes baru di `tests/test_cleaner.py`, `tests/test_llm_suggest.py`, dan `tests/test_app_saran_ai.py`.
+- **Hasil:** Berhasil.
+  - `python -m pytest`: 277 passed.
+  - `AppTest` (LLM di-mock): caption bertahap tampil, caption model menampilkan `google / gemini-2.5-flash` setelah tombol ditekan, dan tidak tampil pada mode fallback.
+- **Analisis error (jika ada):** percobaan `AppTest` pertama tidak menampilkan label model karena `_minta_rekomendasi_ai` di `app.py` menyusun ulang hasil hanya dengan kunci yang sudah dikenal, sehingga kunci `model` terbuang. Diperbaiki dengan meneruskan kunci tersebut.
+- **Modifikasi manual:** tidak ada
+- **Tindak lanjut:** commit merge `main`, lalu commit perbaikan ini dan push ke PR #63. Setelah PR #62 di-merge (tes boolean & batas `NaN` ditandai `xfail(strict=True)`), konflik `PROMPT_LOG.md` diselesaikan lagi (urutan 42 → 43 → 44) dan kedua penanda `xfail` di `tests/test_crosstest_cleaner.py` dihapus karena temuannya sudah diperbaiki (tanpa itu keduanya gagal sebagai XPASS); `291` pytest lulus.
+- **Commit terkait:** `213610f` fix: address PR #63 review (AI step caption, model label) and handle_outliers bool/NaN bounds

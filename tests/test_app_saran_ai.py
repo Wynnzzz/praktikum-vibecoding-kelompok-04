@@ -53,3 +53,22 @@ def test_langkah_kolom_tidak_ada_ditolak():
             {"kolom": "hilang", "aksi": "impute", "parameter": {"strategy": "mode"}},
             pd.DataFrame({"a": [1]}),
         )
+
+
+def test_minta_rekomendasi_ai_meneruskan_label_model(monkeypatch):
+    from src import llm_suggest
+
+    def _palsu(laporan, **kwargs):
+        return {
+            "source": "llm",
+            "summary": "ok",
+            "suggestions": [],
+            "notice": None,
+            "model": "google / model-uji",
+        }
+
+    monkeypatch.setattr(llm_suggest, "suggest_cleaning", _palsu)
+    laporan = pd.DataFrame({"kolom": ["x"], "dtype": ["float64"]})
+    hasil = app._minta_rekomendasi_ai(laporan, n_rows=1, n_duplicates=0, inf_counts={})
+    assert hasil["source"] == "llm"
+    assert hasil["model"] == "google / model-uji"

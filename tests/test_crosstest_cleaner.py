@@ -330,10 +330,6 @@ def test_crosstest_immutability_pada_ekstensi_dtype_dan_saat_error() -> None:
     pd.testing.assert_frame_equal(df_asli, snapshot)
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="Temuan #19: handle_outliers belum menolak kolom boolean dengan ValueError (melempar TypeError).",
-)
 def test_crosstest_inkonsistensi_kontrak_handle_outliers_pada_boolean_tercatat() -> None:
     """Mengunci temuan #19: handle_outliers harus menolak dtype boolean dengan ValueError."""
     df_bool = pd.DataFrame({"flag": pd.array([True, False, None], dtype="boolean")})
@@ -349,10 +345,6 @@ def test_crosstest_inkonsistensi_kontrak_handle_outliers_pada_boolean_tercatat()
         handle_outliers(df_bool, "flag", lower=0.2, upper=0.8, action="cap")
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="Temuan #19: handle_outliers belum menolak batas lower/upper bernilai NaN dengan ValueError.",
-)
 def test_crosstest_handle_outliers_batas_nan_harus_ditolak() -> None:
     """Mengunci temuan #19: handle_outliers dengan batas NaN harus melempar ValueError."""
     df = pd.DataFrame({"x": [1.0, 2.0, 3.0]})
