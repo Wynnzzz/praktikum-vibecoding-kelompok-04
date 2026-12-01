@@ -240,8 +240,9 @@ def test_suggest_cleaning_format_kontrak(monkeypatch, df_contoh):
         {"kolom": "jumlah", "aksi": "convert_type", "parameter": {"target": "float"}, "alasan": "d"},
         {"kolom": "kota", "aksi": "standardize_text", "parameter": {}, "alasan": "e"},
     )
+    # n_rows=20: 1 outlier harga = 5% (<= 10%), jadi saran cap tidak dibuang aturan domain.
     hasil = llm_suggest.suggest_cleaning(
-        _profil_app(df_contoh), n_rows=5, n_duplicates=0, inf_counts={}, df=df_contoh
+        _profil_app(df_contoh), n_rows=20, n_duplicates=0, inf_counts={}, df=df_contoh
     )
     assert hasil["source"] == "llm"
     assert hasil["summary"]
@@ -463,3 +464,170 @@ def test_build_summary_kolom_bernama_angka():
     assert per_kolom["2024"]["n_outliers"] == 1
     assert per_kolom["2025"]["n_unique_normalized"] == 2
     assert per_kolom["2025"]["pct_numeric_like"] == 0.0
+
+
+# --- metrik teks & aturan domain (laporan penguji dirty_sales_id.csv) --------
+
+
+def _ringkas_satu(seri: list) -> dict:
+    df = pd.DataFrame({"x": seri})
+    return build_summary(df, _profil(df), 0)["kolom"][0]
+
+
+def test_build_summary_spasi_kotor_terlihat_walau_n_unique_sama():
+    x = _ringkas_satu([" lukman hakim ", "citra lestari"])
+    assert x["n_unique"] == x["n_unique_normalized"] == 2
+    assert x["pct_dirty_whitespace"] == 50.0
+
+
+def test_build_summary_gaya_huruf_campur():
+    assert _ringkas_satu(["Kopi Susu", "teh tarik", "ES JERUK"])["case_inconsistent"] is True
+    assert _ringkas_satu(["Kopi Susu", "Teh Tarik"])["case_inconsistent"] is False
+
+
+def test_build_summary_pct_date_like_format_campur_dan_unique_ratio():
+    x = _ringkas_satu(["2026-08-06", "02/07/2026", "7 Mar 2026", "25.08.2026", "12", None])
+    assert x["pct_date_like"] == 80.0  # "12" mirip angka, bukan tanggal
+    assert x["unique_ratio"] == 1.0
+    assert _ringkas_satu(["Budi", "Budi", "Ani", "Ani"])["unique_ratio"] == 0.5
+
+
+def test_build_summary_metrik_teks_none_untuk_kolom_numerik(df_contoh):
+    harga = build_summary(df_contoh, _profil(df_contoh), 0)["kolom"][2]
+    for nama in ("pct_dirty_whitespace", "case_inconsistent", "pct_date_like", "unique_ratio"):
+        assert harga[nama] is None
+
+
+def test_build_summary_payload_tanpa_nilai_sel():
+    df = pd.DataFrame(
+        {
+            "nama": [" lukman hakim ", "RAMA WIJAYA", "Ani Wijaya", None],
+            "tanggal": ["2026-08-06", "02/07/2026", "7 Mar 2026", "25.08.2026"],
+            "produk": [" Teh Tarik ", "Kopi  Susu", "Café Latte", "Kue Cubit"],
+            "jumlah": [12345.67, 23456.78, 34567.89, 987654.32],
+        }
+    )
+    teks = json.dumps(build_summary(df, _profil(df), 0), ensure_ascii=False)
+    sel = [str(v).strip() for v in df.to_numpy().ravel() if pd.notna(v)]
+    assert len(sel) == 15
+    for nilai in sel:
+        assert nilai not in teks, nilai
+
+
+def _summary_domain(n_out_jumlah: int) -> dict:
+    """Ringkasan 295 baris: kolom tanggal, nama identitas, dan jumlah dengan outlier."""
+    return {
+        "n_baris": 295,
+        "n_duplikat": 0,
+        "kolom": [
+            {"kolom": "tanggal", "dtype": "str", "pct_missing": 1.69, "n_unique": 270,
+             "n_outliers": None, "pct_date_like": 100.0, "unique_ratio": 0.93},
+            {"kolom": "id_pelanggan", "dtype": "str", "pct_missing": 2.0, "n_unique": 289,
+             "n_outliers": None, "pct_date_like": 0.0, "unique_ratio": 1.0},
+            {"kolom": "kota", "dtype": "str", "pct_missing": 2.71, "n_unique": 13,
+             "n_outliers": None, "pct_date_like": 0.0, "unique_ratio": 0.05},
+            {"kolom": "jumlah", "dtype": "float64", "pct_missing": 5.08, "n_unique": 23,
+             "n_outliers": n_out_jumlah, "pct_date_like": None, "unique_ratio": None},
+        ],
+    }
+
+
+def test_get_suggestions_buang_impute_mode_kolom_tanggal_dan_identitas(monkeypatch, caplog):
+    _mock_llm(
+        monkeypatch,
+        {"kolom": "tanggal", "aksi": "impute", "parameter": {"strategy": "mode"}, "alasan": "a"},
+        {"kolom": "id_pelanggan", "aksi": "impute", "parameter": {"strategy": "mode"}, "alasan": "b"},
+        {"kolom": "tanggal", "aksi": "impute", "parameter": {"strategy": "drop"}, "alasan": "c"},
+        {"kolom": "kota", "aksi": "impute", "parameter": {"strategy": "mode"}, "alasan": "d"},
+    )
+    with caplog.at_level("INFO", logger="src.llm_suggest"):
+        hasil = get_suggestions(_summary_domain(3))
+    assert [(s["kolom"], s["parameter"]["strategy"]) for s in hasil] == [
+        ("tanggal", "drop"),
+        ("kota", "mode"),
+    ]
+    assert "kolom tanggal" in caplog.text and "kolom identitas" in caplog.text
+
+
+def test_get_suggestions_buang_impute_mode_kolom_dtype_datetime(monkeypatch):
+    summary = _summary_domain(3)
+    summary["kolom"][0].update(dtype="datetime64[us]", pct_date_like=None)
+    _mock_llm(
+        monkeypatch,
+        {"kolom": "tanggal", "aksi": "impute", "parameter": {"strategy": "mode"}, "alasan": "a"},
+    )
+    assert get_suggestions(summary) == []
+
+
+@pytest.mark.parametrize("n_out, dipertahankan", [(34, False), (3, True)])
+def test_get_suggestions_handle_outliers_porsi_besar_dibuang(
+    monkeypatch, caplog, n_out, dipertahankan
+):
+    _mock_llm(
+        monkeypatch,
+        {"kolom": "jumlah", "aksi": "handle_outliers", "parameter": {"action": "cap"}, "alasan": "a"},
+    )
+    with caplog.at_level("INFO", logger="src.llm_suggest"):
+        hasil = get_suggestions(_summary_domain(n_out))
+    assert (len(hasil) == 1) is dipertahankan
+    assert ("34 dari 295" in caplog.text) is not dipertahankan
+
+
+def test_get_suggestions_metrik_none_tidak_membuang_saran(monkeypatch):
+    _mock_llm(
+        monkeypatch,
+        {"kolom": "x", "aksi": "impute", "parameter": {"strategy": "mode"}, "alasan": "a"},
+        {"kolom": "x", "aksi": "handle_outliers", "parameter": {"action": "cap"}, "alasan": "b"},
+    )
+    summary = {"n_baris": 10, "n_duplikat": 0, "kolom": [{"kolom": "x", "dtype": "str"}]}
+    assert len(get_suggestions(summary)) == 2
+
+
+def test_system_prompt_memuat_aturan_domain():
+    for kata in ("pct_dirty_whitespace", "case_inconsistent", "pct_date_like >= 80",
+                 "unique_ratio >= 0.8", "10% dari n_baris", "boleh 1-3 atau []"):
+        assert kata in llm_suggest.SYSTEM_PROMPT
+
+
+@pytest.mark.parametrize(
+    "nama, identitas",
+    [
+        ("nama_pelanggan", True),
+        ("id_transaksi", True),
+        ("Customer Name", True),
+        ("email", True),
+        ("kota", False),
+        ("kategori", False),
+        ("hidangan", False),  # memuat "id", tapi bukan kata utuh
+        ("harga_satuan", False),
+    ],
+)
+def test_kolom_identitas_dari_nama_kolom(nama, identitas):
+    df = pd.DataFrame({nama: ["a", "b"]})
+    assert build_summary(df, _profil(df), 0)["kolom"][0]["kolom_identitas"] is identitas
+
+
+def test_get_suggestions_buang_impute_mode_nama_walau_rasio_unik_rendah(monkeypatch, caplog):
+    summary = _summary_domain(3)
+    summary["kolom"].append(
+        {"kolom": "nama_pelanggan", "dtype": "str", "pct_missing": 3.39, "n_unique": 12,
+         "n_outliers": None, "pct_date_like": 0.0, "unique_ratio": 0.04,
+         "kolom_identitas": True}
+    )
+    _mock_llm(
+        monkeypatch,
+        {"kolom": "nama_pelanggan", "aksi": "impute", "parameter": {"strategy": "mode"}, "alasan": "a"},
+        {"kolom": "nama_pelanggan", "aksi": "standardize_text", "parameter": {}, "alasan": "b"},
+        {"kolom": "kota", "aksi": "impute", "parameter": {"strategy": "mode"}, "alasan": "c"},
+    )
+    with caplog.at_level("INFO", logger="src.llm_suggest"):
+        hasil = get_suggestions(summary)
+    assert [(s["kolom"], s["aksi"]) for s in hasil] == [
+        ("nama_pelanggan", "standardize_text"),
+        ("kota", "impute"),
+    ]
+    assert "nama_pelanggan" in caplog.text and "dari nama kolom" in caplog.text
+
+
+def test_system_prompt_menyebut_kolom_identitas():
+    assert "kolom_identitas true" in llm_suggest.SYSTEM_PROMPT

@@ -71,6 +71,7 @@ Hanya pasangan yang memang tercatat di log. Rencana proyek (bagian 9.3) meminta 
 | 38 | 30 Nov 2026 | Berwyn | Claude (Opus 5.5) | Memperbaiki temuan review PR #56 (batas NaN, kolom/parameter null, kolom bernama angka, banner lama) | [lihat #38](#entri-38) | Normalisasi `kolom`/`parameter` null di `validate_suggestions`, `SYSTEM_PROMPT` menyebut `"(semua)"`, guard batas tak terhingga & reset banner di `app.py`, 11 tes regresi; `232` pytest & `AppTest` lulus | Berhasil | Push & minta review ulang Marshaniswah |
 | 39 | 30 Nov 2026 | Berwyn | Claude (Opus 5.5) | Ringkasan teknik & pasangan sebelum/sesudah di atas PROMPT_LOG (#20) | [lihat #39](#entri-39) | Tabel 10 teknik dari Entri 1–38 dan 5 pasangan sebelum/sesudah yang tercatat, plus 1 baris BELUM ADA (constraint loader) | Berhasil | PR `Closes #20` |
 | 40 | 1 Des 2026 | Naufal | Gemini 4 Neon | Membuat dataset kotor kecil `dirty_sales_id.csv` (#4), `data/README.md`, & tes pengunci | [lihat #40](#entri-40) | CSV 300 baris (`;`, desimal `,`, 5 duplikat, 3 outlier IQR, 4 format tanggal, tipe campur `13` gagal) + `data/README.md` + 2 tes (`234/234` total lulus) | Berhasil | Commit `PROMPT_LOG.md`, push & buka PR `#4` |
+| 42 | 1 Des 2026 | Berwyn | Claude (Opus 5.5) | Memperbaiki saran Kora AI yang tidak tepat (`standardize_text` tak muncul, `impute(mode)` pada tanggal/nama, `cap` pada outlier >10%) | [lihat #42](#entri-42) | 5 metrik teks baru di `build_summary`, aturan domain di `SYSTEM_PROMPT`, penjagaan kode `_terapkan_aturan_domain` + logging, 23 tes baru; `255` pytest lulus | Berhasil | PR ke `main` dari `fix/berwyn-llm-domain-rules` |
 
 ## Detail
 
@@ -1542,3 +1543,102 @@ Hanya pasangan yang memang tercatat di log. Rencana proyek (bagian 9.3) meminta 
 - **Tindak lanjut:** commit `PROMPT_LOG.md`, push `data/naufal-dirty-sales-id`, buka PR `Closes #4` (reviewer: Marshaniswah), lalu lanjut Issue #15 (`scripts/generate_dirty_data.py` + dataset publik kedua).
 - **Commit terkait:** `648e374` data: add small dirty_sales_id.csv sample and documentation
 
+### Entri 42
+- **Tanggal:** 1 Des 2026
+- **Anggota:** Berwyn Izzut Taghyir
+- **Alat LLM:** Claude (Claude Code, model Opus 5.5)
+- **Teknik:** Role prompting, Context setting, Constraint prompting, Output formatting, Iterative refinement (iterasi 2 menambah aturan setelah LLM menunjukkan celah)
+- **Tujuan prompt:** memperbaiki `src/llm_suggest.py` agar saran Kora AI pada `dirty_sales_id.csv` tepat: `standardize_text` muncul untuk teks kotor, `impute(mode)` tidak dipakai pada kolom tanggal/identitas, dan `handle_outliers` tidak disarankan bila outlier > 10% baris
+- **Prompt lengkap:**
+  1. Iterasi 1:
+  ```
+  Kamu adalah senior Python developer yang teliti. Saya butuh perbaikan KODE untuk
+  src/llm_suggest.py, bukan saran pembersihan data.
+
+  KONTEKS
+  Aplikasi Streamlit "Asisten Pembersihan Data". src/llm_suggest.py membuat ringkasan
+  kualitas (build_summary), mengirimnya ke Gemini dengan SYSTEM_PROMPT, lalu memvalidasi
+  jawaban. File saat ini gunakan repo dari PR paling akhir.
+
+  MASALAH (dari laporan penguji, data: dirty_sales_id.csv setelah dibersihkan sebagian)
+  LLM mengembalikan 6 saran: impute(mode) pada tanggal, nama_pelanggan, kota, kategori;
+  handle_outliers(cap) pada jumlah dan harga_satuan (34 dari 295 baris = 11,5% outlier,
+  kemungkinan harga sah). standardize_text tidak disarankan untuk nama_pelanggan dan
+  produk, padahal nilainya seperti " lukman hakim " dan " Teh Tarik ".
+
+  ANALISIS SAYA (koreksi jika salah)
+  1. build_summary hanya menandai teks kotor jika n_unique_normalized < n_unique. Bila
+     setiap nilai unik hanya punya satu versi kotor, kedua angka sama sehingga masalahnya
+     tidak terlihat.
+  2. SYSTEM_PROMPT tidak punya aturan domain dan mengizinkan sampai 6 saran, sehingga LLM
+     cenderung "mengisi kuota".
+  3. Aturan hanya di prompt tidak cukup kuat; perlu penjagaan di kode.
+
+  YANG HARUS DIUBAH
+  A. build_summary: tambahkan metrik untuk kolom teks (kolom lain bernilai None), semua
+     berupa angka/boolean, TANPA isi baris mentah:
+     - pct_dirty_whitespace: persen nilai terisi yang berubah setelah
+       re.sub(r"\s+", " ", v.strip())
+     - case_inconsistent: True jika di antara nilai terisi ada lebih dari satu gaya
+       huruf (semua kecil / SEMUA BESAR / Huruf Awal Besar)
+     - pct_date_like: persen nilai terisi yang bisa di-parse pd.to_datetime(errors="coerce",
+       dayfirst=True)
+     - unique_ratio: n_unique / jumlah nilai terisi (dibulatkan 2 desimal)
+
+  B. SYSTEM_PROMPT: perbarui dengan aturan berikut, tetap ringkas:
+     - Sarankan standardize_text bila n_unique_normalized < n_unique ATAU
+       pct_dirty_whitespace > 0 ATAU case_inconsistent bernilai true.
+     - Jangan sarankan impute(mode) untuk kolom tanggal (pct_date_like >= 80) atau kolom
+       identitas/nama (unique_ratio >= 0.8). Untuk kolom seperti itu dengan
+       pct_missing <= 5, sarankan impute(drop) atau tidak usah disarankan.
+     - Jangan sarankan handle_outliers bila n_outliers > 10% dari n_baris; anggap itu
+       variasi yang sah.
+     - Jangan memaksakan jumlah saran: berikan hanya saran yang benar-benar diperlukan
+       (boleh 1-3 atau []), maksimal 6.
+     - Pertahankan urutan: drop_duplicates -> standardize_text -> convert_type ->
+       handle_outliers -> impute, dan format jawaban JSON yang sudah ada.
+
+  C. Penjagaan di kode: setelah validasi format yang sudah ada, buang saran yang melanggar
+     dua aturan domain di B (impute(mode) pada kolom tanggal/identitas; handle_outliers
+     saat outlier > 10% baris), memakai nilai dari summary. Catat alasan pembuangan ke
+     logging (logger modul, level INFO).
+
+  BATASAN
+  - JANGAN mengubah signature fungsi publik yang sudah dipanggil app.py. Jika aturan C
+    butuh summary, terapkan di dalam get_suggestions atau lewat fungsi privat baru.
+  - Hanya pandas, numpy, re, json, logging, dan SDK yang sudah dipakai. Tanpa library baru.
+  - Semua tes lama harus tetap lulus.
+
+  TES BARU (tests/test_llm_suggest.py, tanpa memanggil API; mock _call_llm)
+  1. Kolom [" lukman hakim ", "citra lestari"]: n_unique == n_unique_normalized, tetapi
+     pct_dirty_whitespace > 0.
+  2. Kolom ["Kopi Susu", "teh tarik", "ES JERUK"]: case_inconsistent bernilai True.
+  3. Payload json.dumps(build_summary(...)) tidak memuat satu pun nilai sel dari df.
+  4. LLM (mock) mengembalikan impute(mode) untuk kolom tanggal -> saran itu dibuang.
+  5. LLM (mock) mengembalikan handle_outliers untuk kolom dengan outlier 34 dari 295 baris
+     -> saran itu dibuang; untuk kolom dengan outlier 3 dari 295 -> dipertahankan.
+
+  FORMAT JAWABAN
+  1. Tiga poin singkat: apakah analisis saya benar, dan apa yang kamu ubah.
+  2. Diff (unified diff) untuk src/llm_suggest.py dan tests/test_llm_suggest.py saja.
+  ```
+  2. Iterasi 2, setelah LLM melaporkan bahwa aturan `unique_ratio >= 0.8` tidak mengenai `nama_pelanggan` (rasio 0,04) dan bertanya apakah perlu aturan tambahan:
+  ```
+  Ya, tambah aturan
+  ```
+- **Ringkasan respons:**
+  - Iterasi 1: LLM memeriksa analisis dengan data asli (295 baris setelah duplikat dibuang). Poin 1–3 benar, dengan dua koreksi: aturan `unique_ratio` tidak mengenai `nama_pelanggan`, dan dari 34 outlier hanya `harga_satuan` yang 11,5% (`jumlah` hanya 3). LLM juga menemukan bahwa `pd.to_datetime(errors="coerce", dayfirst=True)` di pandas 3 hanya membaca 1 dari 4 format tanggal, sehingga memakai `format="mixed"`. Perubahan:
+    - `build_summary` menambah `pct_dirty_whitespace`, `case_inconsistent`, `pct_date_like`, dan `unique_ratio` (None untuk kolom non-teks, tanpa isi sel).
+    - `SYSTEM_PROMPT` memuat aturan `standardize_text`, larangan `impute(mode)` untuk kolom tanggal/identitas, batas outlier 10%, dan "boleh 1-3 atau []".
+    - Fungsi privat `_terapkan_aturan_domain` dipanggil di dalam `get_suggestions` dan mencatat saran yang dibuang dengan `logger.info`; signature publik tidak berubah.
+  - Iterasi 2: metrik `kolom_identitas` dari nama kolom (kata utuh seperti `nama`, `id`, `pelanggan`, `email`), dipakai di `SYSTEM_PROMPT` dan penjagaan kode.
+- **Hasil:** Berhasil.
+  - `python -m pytest`: 255 passed (23 tes baru).
+  - 6 saran dari laporan penguji diuji ulang lewat penjagaan kode: `impute(mode)` pada `tanggal` dan `nama_pelanggan` serta `cap` pada `harga_satuan` dibuang; `impute(mode)` pada `kota`/`kategori` dan `cap` pada `jumlah` dipertahankan.
+  - Pada `dirty_sales_id.csv`, `nama_pelanggan` (12/12) dan `produk` (10/10) kini terdeteksi kotor lewat `pct_dirty_whitespace` (58,6 dan 47,5) dan `case_inconsistent`.
+- **Analisis error (jika ada):**
+  - Tes lama `test_suggest_cleaning_format_kontrak` gagal karena saran `cap` di dalamnya memakai 1 outlier dari 5 baris (20%), yang sekarang dibuang aturan 10%. Tes itu menguji format label, sehingga `n_rows` diubah dari 5 menjadi 20 (1/20 = 5%).
+  - Batasan "tanpa isi baris mentah" tetap terjaga: tes payload memeriksa 15 nilai sel tidak muncul di JSON.
+- **Modifikasi manual:** tidak ada
+- **Tindak lanjut:** commit ke `fix/berwyn-llm-domain-rules`, buka PR ke `main`, uji ulang tombol "Minta Rekomendasi Pembersihan AI" dengan API key. Catatan: `case_inconsistent` juga true pada `total_bayar` (berisi teks seperti `abc` dan `Rp 50.000`), dan kata `nama` ikut menandai kolom seperti `nama_produk`.
+- **Commit terkait:** _(isi setelah commit)_

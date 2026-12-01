@@ -9,6 +9,7 @@ penerapan hanya terjadi saat pengguna menekan tombol "Terapkan" di app.py
 from __future__ import annotations
 
 import json
+import logging
 import math
 import os
 import re
@@ -21,21 +22,38 @@ from dotenv import load_dotenv
 
 from src.profiler import detect_outliers
 
+logger = logging.getLogger(__name__)
+
 SYSTEM_PROMPT = """
 Kamu asisten pembersihan data untuk pengguna non-programmer.
 Input: JSON ringkasan kualitas per kolom. Kamu TIDAK melihat data mentah.
 Arti metrik: n_unique_normalized < n_unique berarti ada penulisan tidak seragam;
-pct_numeric_like tinggi pada kolom teks berarti kolom sebenarnya angka.
+pct_numeric_like tinggi pada kolom teks berarti kolom sebenarnya angka;
+pct_dirty_whitespace = persen nilai dengan spasi tepi/ganda; case_inconsistent = gaya huruf campur;
+pct_date_like = persen nilai yang terbaca sebagai tanggal; unique_ratio = n_unique / nilai terisi;
+kolom_identitas true = nama kolom menunjukkan identitas/nama (mis. nama_pelanggan, id_transaksi).
 Aksi yang boleh: impute(strategy: mean|median|mode|drop), drop_duplicates,
 handle_outliers(action: remove|cap), standardize_text, convert_type(target: int|float|datetime|str).
 Jangan sarankan aksi lain. Jangan sarankan convert_type ke angka jika pct_numeric_like < 90,
 sebutkan di alasan bahwa sebagian nilai akan menjadi kosong jika tetap dikonversi.
+Sarankan standardize_text bila n_unique_normalized < n_unique ATAU pct_dirty_whitespace > 0
+ATAU case_inconsistent true.
+Jangan sarankan impute(mode) untuk kolom tanggal (dtype datetime atau pct_date_like >= 80) atau
+kolom identitas/nama (unique_ratio >= 0.8 atau kolom_identitas true). Untuk kolom seperti itu dengan pct_missing <= 5,
+sarankan impute(drop) atau tidak usah disarankan.
+Jangan sarankan handle_outliers bila n_outliers > 10% dari n_baris; anggap itu variasi yang sah.
+Jangan memaksakan jumlah saran: berikan hanya yang benar-benar perlu (boleh 1-3 atau []), maksimal 6.
 Urutkan saran: drop_duplicates -> standardize_text -> convert_type -> handle_outliers -> impute.
 Untuk drop_duplicates gunakan "kolom": "(semua)" dan "parameter": {}.
 Aksi tanpa parameter (drop_duplicates, standardize_text) memakai "parameter": {}.
-Maksimal 6 saran. Jika data bersih, kembalikan [].
+Jika data bersih, kembalikan [].
 Jawab HANYA JSON list: [{"kolom": "...", "aksi": "...", "parameter": {...}, "alasan": "<1 kalimat>"}]
 """
+
+# Ambang aturan domain; dipakai di SYSTEM_PROMPT dan penjagaan kode (_terapkan_aturan_domain).
+AMBANG_PCT_TANGGAL = 80.0
+AMBANG_RASIO_UNIK = 0.8
+AMBANG_PORSI_OUTLIER = 0.10
 
 MODEL_DEFAULT = {
     "google": "gemini-2.5-flash",
@@ -105,6 +123,112 @@ def _pct_numeric_like(seri: pd.Series) -> float | None:
     return round(100.0 * n_angka / len(terisi), 2)
 
 
+def _nilai_terisi_mentah(seri: pd.Series) -> pd.Series:
+    """Nilai terisi apa adanya (spasi tidak dibuang); nilai kosong/hanya spasi diabaikan."""
+    teks = seri.dropna().astype(str)
+    return teks[teks.str.strip() != ""]
+
+
+def _pct_dirty_whitespace(seri: pd.Series) -> float | None:
+    """Persen nilai terisi yang berubah setelah spasi tepi dibuang & spasi ganda dirapikan."""
+    if not _kolom_teks(seri):
+        return None
+    terisi = _nilai_terisi_mentah(seri)
+    if terisi.empty:
+        return 0.0
+    rapi = terisi.str.strip().str.replace(_SPASI, " ", regex=True)
+    return round(100.0 * float((rapi != terisi).mean()), 2)
+
+
+def _gaya_huruf(teks: str) -> str | None:
+    """'kecil' | 'besar' | 'judul'; None bila huruf < 2 atau gayanya campuran (mis. 'iPhone')."""
+    if sum(c.isalpha() for c in teks) < 2:
+        return None
+    if teks.islower():
+        return "kecil"
+    if teks.isupper():
+        return "besar"
+    if teks == teks.title():
+        return "judul"
+    return None
+
+
+def _case_inconsistent(seri: pd.Series) -> bool | None:
+    """True bila nilai terisi memakai lebih dari satu gaya huruf."""
+    if not _kolom_teks(seri):
+        return None
+    gaya = {_gaya_huruf(v) for v in _nilai_terisi(seri).unique()}
+    gaya.discard(None)
+    return len(gaya) > 1
+
+
+_MAKS_SAMPEL_TANGGAL = 2000
+
+
+def _pct_date_like(seri: pd.Series) -> float | None:
+    """Persen nilai terisi yang dapat dibaca sebagai tanggal (format campur, hari di depan).
+
+    ``format="mixed"`` wajib: tanpa itu pandas menebak format dari nilai pertama
+    sehingga kolom bertanggal campur (``2026-08-06``, ``02/07/2026``, ``7 Mar 2026``)
+    hanya terbaca sebagian. Nilai mirip angka (``"12"``) tidak dihitung sebagai tanggal.
+    Kolom sangat besar diperiksa lewat sampel deterministik agar tetap cepat.
+    """
+    if not _kolom_teks(seri):
+        return None
+    terisi = _nilai_terisi(seri)
+    if terisi.empty:
+        return 0.0
+    if terisi.nunique() > _MAKS_SAMPEL_TANGGAL:
+        terisi = terisi.sample(_MAKS_SAMPEL_TANGGAL, random_state=0)
+    unik = pd.Series(terisi.unique())
+    bukan_angka = ~unik.map(_mirip_angka).astype(bool)
+    terbaca = pd.to_datetime(
+        unik.where(bukan_angka), errors="coerce", dayfirst=True, format="mixed"
+    ).notna()
+    peta = dict(zip(unik, terbaca))
+    return round(100.0 * float(terisi.map(peta).mean()), 2)
+
+
+def _unique_ratio(seri: pd.Series) -> float | None:
+    """Jumlah nilai unik dibagi jumlah nilai terisi (1,0 = setiap baris berbeda)."""
+    if not _kolom_teks(seri):
+        return None
+    terisi = _nilai_terisi_mentah(seri)
+    if terisi.empty:
+        return None
+    return round(terisi.nunique() / len(terisi), 2)
+
+
+# Kata pada NAMA kolom yang menandai identitas/nama orang. Nilai pada kolom seperti
+# nama_pelanggan berulang (unique_ratio rendah), jadi rasio unik saja tidak cukup.
+_KATA_IDENTITAS = frozenset(
+    {
+        "id", "nama", "name", "pelanggan", "customer", "pembeli", "pengguna", "user",
+        "email", "telepon", "telp", "hp", "phone", "alamat", "address", "nik", "nim", "nip",
+    }
+)
+_PEMISAH_NAMA_KOLOM = re.compile(r"[^0-9a-z]+")
+
+
+def _kolom_identitas(nama_kolom: Any) -> bool:
+    """True bila nama kolom memuat kata identitas utuh (``nama_pelanggan``, ``id_transaksi``).
+
+    Dicocokkan per kata agar ``provinsi`` atau ``kategori`` tidak ikut terdeteksi.
+    """
+    kata = _PEMISAH_NAMA_KOLOM.split(str(nama_kolom).lower())
+    return any(k in _KATA_IDENTITAS for k in kata)
+
+
+_METRIK_TEKS = {
+    "n_unique_normalized": _n_unique_normalized,
+    "pct_numeric_like": _pct_numeric_like,
+    "pct_dirty_whitespace": _pct_dirty_whitespace,
+    "case_inconsistent": _case_inconsistent,
+    "pct_date_like": _pct_date_like,
+    "unique_ratio": _unique_ratio,
+}
+
+
 def _ke_json(nilai: Any) -> Any:
     """Mengubah skalar numpy/NaN menjadi tipe yang aman untuk json.dumps."""
     if nilai is None:
@@ -149,8 +273,11 @@ def build_summary(
 
     Args:
         df: DataFrame yang sedang dibersihkan (hanya dibaca). Boleh None; metrik
-            yang butuh data (``n_unique_normalized``, ``pct_numeric_like``, dan
-            ``n_outliers`` bila tidak ada di profil) menjadi None.
+            yang butuh data (metrik teks ``n_unique_normalized``,
+            ``pct_numeric_like``, ``pct_dirty_whitespace``, ``case_inconsistent``,
+            ``pct_date_like``, ``unique_ratio``, serta ``n_outliers`` bila tidak
+            ada di profil) menjadi None. Metrik teks juga None untuk kolom non-teks.
+            Ringkasan hanya berisi angka/boolean, tidak pernah isi sel.
         profile_df: kolom ``column`` (atau ``kolom``), ``dtype``, ``pct_missing``,
             ``n_unique``, dan opsional ``n_outliers``.
         n_duplicates: jumlah baris duplikat.
@@ -168,21 +295,17 @@ def build_summary(
             n_out = _n_outliers_iqr(df, seri.name)
         else:
             n_out = None
-        kolom.append(
-            {
-                "kolom": str(col),
-                "dtype": str(baris["dtype"]),
-                "pct_missing": _ke_json(baris.get("pct_missing")),
-                "n_unique": _ke_json(baris.get("n_unique")),
-                "n_outliers": n_out,
-                "n_unique_normalized": (
-                    _n_unique_normalized(seri) if seri is not None else None
-                ),
-                "pct_numeric_like": (
-                    _pct_numeric_like(seri) if seri is not None else None
-                ),
-            }
-        )
+        info: dict[str, Any] = {
+            "kolom": str(col),
+            "dtype": str(baris["dtype"]),
+            "pct_missing": _ke_json(baris.get("pct_missing")),
+            "n_unique": _ke_json(baris.get("n_unique")),
+            "n_outliers": n_out,
+            "kolom_identitas": _kolom_identitas(col),
+        }
+        for nama, hitung in _METRIK_TEKS.items():
+            info[nama] = hitung(seri) if seri is not None else None
+        kolom.append(info)
     if n_rows is None:
         n_rows = len(df) if df is not None else 0
     return {"n_baris": int(n_rows), "n_duplikat": int(n_duplicates), "kolom": kolom}
@@ -297,7 +420,58 @@ def get_suggestions(summary: dict[str, Any]) -> list[dict[str, Any]]:
         raise LLMUnavailable("Fitur saran nonaktif: LLM_API_KEY belum diatur")
     raw = _call_llm(SYSTEM_PROMPT, json.dumps(summary, ensure_ascii=False))
     valid_columns = {str(k["kolom"]) for k in summary.get("kolom", [])}
-    return validate_suggestions(raw, valid_columns)
+    return _terapkan_aturan_domain(validate_suggestions(raw, valid_columns), summary)
+
+
+def _alasan_langgar_domain(
+    saran: dict[str, Any], info: dict[str, Any] | None, n_baris: int
+) -> str | None:
+    """Alasan saran melanggar aturan domain, atau None bila boleh dipertahankan.
+
+    Metrik yang tidak ada (None) tidak pernah membuat saran dibuang.
+    """
+    if info is None:
+        return None
+    aksi, parameter = saran["aksi"], saran["parameter"]
+    if aksi == "impute" and parameter.get("strategy") == "mode":
+        pct_tanggal = info.get("pct_date_like")
+        if "datetime" in str(info.get("dtype", "")).lower() or (
+            pct_tanggal is not None and pct_tanggal >= AMBANG_PCT_TANGGAL
+        ):
+            return "impute(mode) pada kolom tanggal"
+        rasio = info.get("unique_ratio")
+        if rasio is not None and rasio >= AMBANG_RASIO_UNIK:
+            return f"impute(mode) pada kolom identitas (unique_ratio={rasio})"
+        if info.get("kolom_identitas") is True:
+            return "impute(mode) pada kolom identitas/nama (dari nama kolom)"
+    if aksi == "handle_outliers":
+        n_out = info.get("n_outliers")
+        if n_out is not None and n_baris > 0 and n_out > AMBANG_PORSI_OUTLIER * n_baris:
+            return (
+                f"handle_outliers saat outlier {n_out} dari {n_baris} baris "
+                f"(> {AMBANG_PORSI_OUTLIER:.0%}), dianggap variasi sah"
+            )
+    return None
+
+
+def _terapkan_aturan_domain(
+    saran: list[dict[str, Any]], summary: dict[str, Any]
+) -> list[dict[str, Any]]:
+    """Membuang saran yang melanggar aturan domain walau lolos validasi format.
+
+    Aturan prompt saja tidak cukup karena LLM bisa mengabaikannya; penjagaan ini
+    memakai angka dari ``summary`` yang sama dengan yang dikirim ke LLM.
+    """
+    per_kolom = {str(k.get("kolom")): k for k in summary.get("kolom", [])}
+    n_baris = int(summary.get("n_baris") or 0)
+    hasil: list[dict[str, Any]] = []
+    for item in saran:
+        alasan = _alasan_langgar_domain(item, per_kolom.get(item["kolom"]), n_baris)
+        if alasan:
+            logger.info("Saran AI dibuang untuk kolom '%s': %s", item["kolom"], alasan)
+            continue
+        hasil.append(item)
+    return hasil
 
 
 # ---------------------------------------------------------------------------
