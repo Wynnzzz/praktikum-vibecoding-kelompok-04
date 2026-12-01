@@ -61,15 +61,26 @@ Aplikasi akan terbuka otomatis di browser (bawaan `http://localhost:8501`).
 
 ## Pengujian
 
-Jalankan seluruh unit test dengan `pytest`:
+Pengujian dilakukan dalam dua lapis dan terdokumentasi lengkap (termasuk tabel skenario `T01–T24`, benchmark 50.000 baris, dan log bug `B01–B06`) di [`TESTING.md`](TESTING.md):
 
-```bash
-python -m pytest -q
-```
+1. **Unit test & uji silang antarmodul (`pytest` — `295 passed`):**
+   ```bash
+   python -m pytest -q
+   ```
+2. **Verifikasi otomatis skenario aplikasi terintegrasi (`T01–T24`, termasuk AC1 50.000 baris & audit rahasia `git log`):**
+   ```bash
+   python scripts/run_qa_t01_t24.py
+   ```
 
 ## Dataset
 
-Sumber dan lisensi setiap dataset dicantumkan di `data/README.md`.
+Aplikasi diuji pada **2 dataset berbeda domain dan format** (memenuhi **AC3**) ditambah **generator 50.000 baris** (memenuhi **AC1**). Rincian lengkap sumber, lisensi, dan daftar kekotoran tertanam tersedia di [`data/README.md`](data/README.md):
+
+| Dataset | Sumber / Jenis | Ukuran & Format | Tujuan Pengujian |
+|---|---|---|---|
+| `data/sample/dirty_sales_id.csv` | Buatan kelompok sendiri (transaksi fiktif Indonesia) | `300 × 11`, pemisah `;`, desimal `,`, UTF-8 | Demo utama & skenario `T02`, `T06–T17`, `T19`, `T21–T22` |
+| `data/sample/titanic.csv` | Publik (`mwaskom/seaborn-data`, asal Kaggle Titanic) | `891 × 15`, pemisah `,`, desimal `.`, UTF-8 | Dataset kedua berbeda domain (**AC3** / `T01`, `T20`) |
+| `data/sample/dirty_sales_50k.csv` *(di-ignore git)* | Dibangkitkan lewat `python scripts/generate_dirty_data.py` | `50.000 × 11` (`4,71 MB`), `;`, desimal `,`, seed `42` | Uji performa & kestabilan skala besar (**AC1** / `T18`) |
 
 ## Alat LLM yang Digunakan
 
