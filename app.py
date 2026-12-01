@@ -29,6 +29,7 @@ from pandas.api.types import is_bool_dtype, is_complex_dtype, is_numeric_dtype
 import streamlit as st
 
 from src.compare import compare_reports, compare_summary
+from src.date_formats import detect_date_formats
 from src.history import History, Step
 from src.loader import LoadError, load_file
 from src.profiler import count_duplicates, count_inf, detect_outliers, profile_columns
@@ -1917,6 +1918,45 @@ def _cached_inf(df: pd.DataFrame) -> dict[str, int]:
     return count_inf(df)
 
 
+@st.cache_data(show_spinner=False)
+def _cached_format_tanggal(df: pd.DataFrame) -> pd.DataFrame:
+    """Membungkus deteksi format tanggal per kolom teks dengan cache (Issue #24)."""
+    return detect_date_formats(df)
+
+
+def _render_format_tanggal(df: pd.DataFrame) -> None:
+    """Menampilkan kolom tanggal yang formatnya tidak seragam beserta jumlah per format."""
+    hasil = _cached_format_tanggal(df)
+    if hasil.empty:
+        return
+    n_format = hasil.groupby("kolom", sort=False)["format"].size()
+    tidak_seragam = [k for k, n in n_format.items() if n > 1]
+    if not tidak_seragam:
+        return
+    daftar = ", ".join(f"`{k}` ({n_format[k]} format)" for k in tidak_seragam)
+    with st.expander("Format Tanggal Tidak Seragam", expanded=True):
+        st.warning(f"Kolom tanggal dengan format campuran: {daftar}.")
+        st.dataframe(
+            hasil[hasil["kolom"].isin(tidak_seragam)],
+            width="stretch",
+            hide_index=True,
+            column_config={
+                "kolom": "Kolom",
+                "format": "Format",
+                "jumlah": st.column_config.NumberColumn("Jumlah", format="%d"),
+                "persen": st.column_config.NumberColumn("Persen", format="%.2f%%"),
+                "contoh": "Contoh",
+            },
+        )
+        st.caption(
+            "Seragamkan dengan aksi **Konversi Tipe Data → Tanggal & Waktu** di Bagian 3. "
+            "Setiap nilai dibaca sesuai formatnya: `YYYY-MM-DD` tetap tahun-bulan-hari, "
+            "`DD/MM/YYYY`, `DD-MM-YYYY`, dan `DD.MM.YYYY` hari di depan, nama bulan "
+            "Indonesia/Inggris dikenali. Nilai berformat \"lainnya\" yang tidak terbaca "
+            "akan menjadi kosong dan dihitung sebagai gagal."
+        )
+
+
 def _deteksi_info_multisheet(file_obj: Any, filename: str) -> str | None:
     """Mengembalikan pesan info bila file Excel memiliki lebih dari satu sheet."""
     if not filename.lower().endswith(".xlsx"):
@@ -2155,6 +2195,8 @@ def main() -> None:
         st.warning(
             f"Nilai ±inf terdeteksi (diabaikan di statistik dasar): {inf_counts}"
         )
+
+    _render_format_tanggal(df_current)
 
     with st.expander("Deteksi Outlier Kolom Numerik (F3)", expanded=True):
         kolom_numerik = _kolom_numerik_riil(df_current)
