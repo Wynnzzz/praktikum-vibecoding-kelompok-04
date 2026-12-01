@@ -75,6 +75,7 @@ Hanya pasangan yang memang tercatat di log. Rencana proyek (bagian 9.3) meminta 
 | 42 | 1 Des 2026 | Naufal | Gemini 4 Carbon / Neon | Merencanakan dan menulis uji silang antarmodul `src/cleaner.py` di `tests/test_crosstest_cleaner.py` (#19) | [lihat #42](#entri-42) | Rencana 6 kelompok uji silang → 14 tes (`loader`/`profiler`/`history`/`compare`/PyArrow/50k + 2 `xfail` kontrak `boolean` & `NaN`) hijau (`253` total) | Berhasil | Commit `PROMPT_LOG.md`, push PR `#62`, tempel tabel hasil di Issue `#19` |
 | 43 | 1 Des 2026 | Berwyn | Claude (Opus 5.5) | Memperbaiki saran Kora AI yang tidak tepat (`standardize_text` tak muncul, `impute(mode)` pada tanggal/nama, `cap` pada outlier >10%) | [lihat #43](#entri-43) | 5 metrik teks baru di `build_summary`, aturan domain di `SYSTEM_PROMPT`, penjagaan kode `_terapkan_aturan_domain` + logging, 21 tes baru; `255` pytest lulus | Berhasil | PR ke `main` dari `fix/berwyn-llm-domain-rules` |
 | 44 | 1 Des 2026 | Berwyn | Claude (Opus 5.5) | Menindaklanjuti PR #63 (saran UX Naufal, nomor entri) & 2 temuan uji silang `handle_outliers` dari PR #62 | [lihat #44](#entri-44) | Caption "bertahap" & label model di UI, `model_aktif()`, `handle_outliers` menolak kolom boolean & batas `NaN`, Entri 42 → 43; 17 tes baru, `277` pytest & `AppTest` lulus | Berhasil | Push ke `fix/berwyn-llm-domain-rules` (PR #63) |
+| 45 | 1 Des 2026 | Marshaniswah | Gemini 4 Neon | Memperbaiki bug Undo menghapus sisa saran Kora AI di `app.py` (#58) | [lihat #45](#entri-45) | Menambahkan `ai_suggestion_stack` (snapshot deep copy per langkah) + helper `_pulihkan_saran_setelah_undo` (jaga field `model`, perbarui `notice`, tanpa panggil LLM ulang) + 4 tes unit/`AppTest` regresi (`295/295` pytest lulus) | Berhasil | Push `fix/marsha-undo-keep-ai`, buka PR `Closes #58` (reviewer: Naufal & Berwyn) |
 
 ## Detail
 
@@ -1713,3 +1714,55 @@ Hanya pasangan yang memang tercatat di log. Rencana proyek (bagian 9.3) meminta 
 - **Modifikasi manual:** tidak ada
 - **Tindak lanjut:** commit merge `main`, lalu commit perbaikan ini dan push ke PR #63. Setelah PR #62 di-merge (tes boolean & batas `NaN` ditandai `xfail(strict=True)`), konflik `PROMPT_LOG.md` diselesaikan lagi (urutan 42 → 43 → 44) dan kedua penanda `xfail` di `tests/test_crosstest_cleaner.py` dihapus karena temuannya sudah diperbaiki (tanpa itu keduanya gagal sebagai XPASS); `291` pytest lulus.
 - **Commit terkait:** `213610f` fix: address PR #63 review (AI step caption, model label) and handle_outliers bool/NaN bounds
+
+### Entri 45
+- **Tanggal:** 1 Des 2026
+- **Anggota:** Marshaniswah
+- **Alat LLM:** Gemini 4 Neon
+- **Teknik:** Role prompting, Context setting, Few-shot prompting, Constraint prompting, Output formatting
+- **Tujuan prompt:** Memperbaiki Issue #58 (`[bug] Klik Undo menghapus seluruh sisa saran Kora AI`) di `app.py` menggunakan stack snapshot `ai_suggestion_stack` + helper murni `_pulihkan_saran_setelah_undo` dan menambahkan tes regresi di `tests/test_app_saran_ai.py`.
+- **Prompt lengkap:**
+  ```
+  Kamu adalah senior Python & Streamlit developer yang teliti pada manajemen state (st.session_state), konsistensi Undo, dan pengujian AppTest.
+
+  KONTEKS
+  Pada repositori praktikum-vibecoding-kelompok-04 (main terbaru: a9060d7), Naufal membuka Issue #58:
+  saat pengguna menekan tombol "Undo Langkah Terakhir" di Bagian 5 (app.py baris 2396–2405),
+  st.session_state["ai_suggestion"] di-reset menjadi None. Akibatnya seluruh sisa saran Kora AI ikut hilang
+  dan pengguna terpaksa memanggil API LLM ulang (boros kuota).
+
+  TUGAS (FIX ISSUE #58)
+  Pada branch baru fix/marsha-undo-keep-ai dari main, perbaiki perilaku Undo terhadap saran Kora AI di app.py:
+  1. Tambahkan st.session_state["ai_suggestion_stack"] (list) di _init_session_state(), lalu reset ke [] di _reset_dataset_state() dan saat file baru berhasil dimuat.
+  2. Sebelum memperbarui state pada langkah yang berhasil diterapkan — baik di _terapkan_saran_ai maupun pada tombol "Terapkan Aksi" manual di Bagian 3 — simpan salinan mendalam (copy.deepcopy) dari st.session_state["ai_suggestion"] ke ai_suggestion_stack.
+  3. Buat helper murni (mudah diuji unit test), mis. _pulihkan_saran_setelah_undo(saran_kini, stack), yang dipakai handler tombol "Undo Langkah Terakhir":
+     - Pop snapshot teratas dari stack bila ada; jika snapshot yang di-pop memiliki konten saran (suggestions atau markdown), gunakan snapshot tersebut (memulihkan saran yang baru dibatalkan, termasuk saat itu satu-satunya saran yang sempat membuat ai_suggestion menjadi None).
+     - Jika snapshot yang di-pop kosong/None tetapi saran_kini masih memiliki konten saran (mis. pengguna menerapkan aksi manual dulu lalu baru meminta saran AI sebelum Undo), pertahankan saran_kini agar tidak hilang.
+     - Setiap kali saran dipulihkan/dipertahankan, pertahankan seluruh field penting (termasuk source, summary, model, suggestions) dan perbarui "notice" menjadi:
+       "Langkah terakhir telah dibatalkan. Saran Kora AI dipulihkan — tinjau kembali atau minta rekomendasi ulang agar sesuai data terbaru."
+     - Jika tidak ada saran baik di snapshot maupun saran_kini, kembalikan None.
+  4. Pastikan tombol Undo tidak pernah memanggil API LLM ulang, dan pastikan seluruh field (termasuk "model" dari PR #63) tetap terjaga.
+  5. Tambahkan tes regresi di tests/test_app_saran_ai.py (mencakup unit test helper _pulihkan_saran_setelah_undo dan AppTest end-to-end):
+     - Mock 2 saran AI -> klik "Terapkan" saran ke-1 -> klik "Undo Langkah Terakhir" -> pastikan ai_suggestion tidak None, kedua saran pulih kembali, field model terjaga, dan notice pembatalan tampil.
+     - Mock 1 saran AI -> klik "Terapkan" (ai_suggestion menjadi None) -> klik "Undo Langkah Terakhir" -> pastikan saran kembali muncul dengan notice.
+     - Aksi manual dulu tanpa saran AI -> minta saran AI -> klik Undo -> pastikan saran AI tetap dipertahankan dengan notice.
+
+  CONTOH PERILAKU YANG DIHARAPKAN (FEW-SHOT)
+  - 2 saran [drop_duplicates, impute] -> Terapkan saran 1 (sisa 1 saran) -> Undo -> daftar saran kembali [drop_duplicates, impute] disertai notice pembatalan, tanpa panggilan LLM ulang.
+  - 1 saran [drop_duplicates] -> Terapkan saran 1 (kartu AI hilang karena sisa kosong) -> Undo -> kartu AI muncul kembali dengan [drop_duplicates] dan notice pembatalan.
+
+  BATASAN
+  - Python 3.12, Streamlit 1.67.0, pandas 3.1.1, pytest 9.2.0; tanpa library baru.
+  - JANGAN mengubah file di src/ (termasuk src/llm_suggest.py).
+  - Jalankan python -m pytest -q dan pastikan seluruh tes (existing + tes baru di tests/test_app_saran_ai.py) lulus tanpa error.
+
+  FORMAT OUTPUT
+  1) Ringkasan perubahan pada app.py dan tests/test_app_saran_ai.py.
+  2) Hasil verifikasi pytest lengkap (jumlah tes lulus & durasi), siap untuk commit, Entri PROMPT_LOG.md, dan buka PR Closes #58 (reviewer: Naufal & Berwyn).
+  ```
+- **Ringkasan respons:** LLM menambahkan `ai_suggestion_stack` di `st.session_state` (`_init_session_state`, `_reset_dataset_state`, dan unggah file baru), menyimpan `copy.deepcopy(ai_suggestion)` ke stack pada setiap aksi yang berhasil (`_terapkan_saran_ai` dan tombol `"Terapkan Aksi"` manual), serta menambahkan helper murni `_punya_konten_saran()` dan `_pulihkan_saran_setelah_undo(saran_kini, stack)` pada handler `"Undo Langkah Terakhir"` agar saran Kora AI dipulihkan/dipertahankan lengkap dengan field `"model"` dan `_NOTICE_SARAN_UNDO` tanpa memanggil API LLM ulang. Ditambahkan pula 4 tes baru (1 unit test helper + 3 `AppTest` end-to-end) di `tests/test_app_saran_ai.py`. Verifikasi: `pytest -v tests/test_app_saran_ai.py` (**11 passed**, 9,90 detik) dan `python -m pytest -q` (**295 passed**, 23,04 detik).
+- **Hasil:** Berhasil
+- **Analisis error (jika ada):** tidak ada; seluruh 295 tes lulus pada percobaan pertama tanpa mengubah modul di `src/`.
+- **Modifikasi manual:** tidak ada
+- **Tindak lanjut:** commit `PROMPT_LOG.md`, push branch `fix/marsha-undo-keep-ai`, dan buka PR ke `main` dengan `Closes #58` (reviewer: Naufal & Berwyn).
+- **Commit terkait:** `0be2121` fix: preserve and restore Kora AI suggestions on Undo (#58)
