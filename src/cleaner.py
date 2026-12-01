@@ -9,6 +9,8 @@ import pandas as pd
 from pandas.api.extensions import ExtensionDtype
 from pandas.api.types import is_bool_dtype, is_integer_dtype, is_numeric_dtype
 
+from src.date_formats import parse_tanggal
+
 STRATEGI_IMPUTASI = ("mean", "median", "mode", "drop")
 
 INT64_MIN = -(2**63)
@@ -325,8 +327,12 @@ def convert_type(
             - "int": dtype "Int64", dibaca langsung sebagai bilangan bulat
               (tanpa lewat float) agar angka besar tetap presisi; nilai
               berpecahan (mis. 3,75) atau di luar rentang int64 dihitung gagal.
-            - "datetime": ``pd.to_datetime(errors="coerce", dayfirst=True,
-              format="mixed")`` agar format tanggal campuran tetap terbaca.
+            - "datetime": tiap nilai dibaca sesuai formatnya lewat
+              ``src.date_formats.parse_tanggal``: ``YYYY-MM-DD`` tetap
+              tahun-bulan-hari, ``DD/MM/YYYY``/``DD-MM-YYYY``/``DD.MM.YYYY``
+              hari di depan, dan nama bulan Indonesia/Inggris (``6 Agu 2026``)
+              dikenali. Format lain memakai ``pd.to_datetime(dayfirst=True,
+              format="mixed")``.
               Angka dibaca sebagai teks (``20261127`` -> 27 Nov 2026), bukan
               detik/nanodetik sejak 1970.
             - "str": teks; float bulat ditulis tanpa ``.0``, NaN tetap NaN.
@@ -361,9 +367,9 @@ def convert_type(
         teks_tanggal = seri.where(terisi).map(
             lambda v: _siapkan_tanggal(v) if not _kosong(v) else None
         )
-        baru = pd.to_datetime(
-            teks_tanggal, errors="coerce", dayfirst=True, format="mixed"
-        )
+        # Dibaca per format (ISO tetap tahun-bulan-hari, nama bulan Indonesia
+        # dikenali); format lain jatuh ke dayfirst=True, format="mixed".
+        baru = parse_tanggal(teks_tanggal)
     elif target == "int":
         bulat = [_ke_int(v) if t else None for v, t in zip(seri, terisi)]
         baru = pd.Series(pd.array(bulat, dtype="Int64"), index=seri.index)
