@@ -1,0 +1,301 @@
+id_transaksi;tanggal;nama_pelanggan;kota;produk;kategori;jumlah;harga_satuan;diskon_persen;total_bayar;catatan
+TRX-0001;2026-08-06;  lukman hakim ;Medan;Kue Cubit;Minuman;19;85.500,00;10,0;1.462.050,00;  prioritas  
+TRX-0002;02/07/2026;RAMA WIJAYA;Surabaya;Kopi  Susu; MAKANAN ;6;45.000,00;12,25;236.925,00;Pengiriman cepat
+TRX-0003;7 Mar 2026;  Budi  Santoso ;bandung;Es  Kopi Gula Aren;Snack;11;45.000,00;20,0;396.000,00;Pelanggan tetap
+TRX-0004;25.08.2026; eka  putri;Yogyakarta;Kue Cubit;minuman;20;18.750,00;20,0;300.000,00;Pengiriman cepat
+TRX-0005;2026-06-26;Dedi Pratama;Yogyakarta;Croissant; snack ;4;75.000,50;12,25;263.251,76;Minta struk
+TRX-0006;19/07/2026;Fajar Nugroho ;bandung;Croissant;;2;25.000,00;10,0;45.000,00;
+TRX-0007;20 Apr 2026;citra   lestari;Jakarta Selatan;Kopi  Susu;minuman;;85.500,00;5,5;1.615.950,00;
+TRX-0008;12.07.2026;GITA  PERMATASARI;jakarta; Teh Tarik ; snack ;18;18.750,00;10,0;303.750,00;
+TRX-0009;2026-01-09;ANI WIJAYA;bandung;ROTI BAKAR;Makanan;10;75.000,50;12,25;658.129,39;
+TRX-0010;27/07/2026;citra   lestari;  surabaya ;Croissant;Snack;4;;10,0;4.500.001,80;
+TRX-0011;20 Oct 2026;;Medan;Kopi  Susu; snack ;250;18.750,00;;73.125,00;
+TRX-0012;25.04.2026;  Budi  Santoso ;jakarta  selatan;Kue Cubit;Makanan;11;1.250.000,50;2,5;13.406.255,36;
+TRX-0013;2026-01-22;Kartika Dewi; Bandung ;ROTI BAKAR;Snack;17;18.750,00;2,5;310.781,25;
+TRX-0014;19/10/2026;Fajar Nugroho ;jakarta;Kue Cubit; snack ;2;75.000,50;12,25;131.625,88;Pengiriman cepat
+TRX-0015;13 Feb 2026;  Budi  Santoso ;  yogyakarta;Mie  Ayam;Minuman;8;75.000,50;5,5;567.003,78;
+TRX-0016;28.04.2026;  lukman hakim ;jakarta  selatan; Teh Tarik ; snack ;19;85.500,00;0,0;1.624.500,00;
+TRX-0017;2026-01-12; eka  putri;jakarta  selatan;Croissant;minuman;16;32.500,75;12,25;456.310,53;Pelanggan tetap
+TRX-0018;22/01/2026;GITA  PERMATASARI;Medan;Mie  Ayam;minuman;20;1.250.000,50;5,5;23.625.009,45;
+TRX-0019;15 Jan 2026;GITA  PERMATASARI;bandung;Es  Kopi Gula Aren;Snack;13;250.000,25;5,5;3.071.253,07;
+TRX-0020;10.07.2026;hendra kusuma; JAKARTA ;Café Latte;Makanan;15;120.000,00;12,25;1.579.500,00;
+TRX-0021;2026-10-11;Kartika Dewi;bandung;Kopi  Susu;;2;120.000,00;;12;
+TRX-0022;20/07/2026;GITA  PERMATASARI;Surabaya;Matcha  Latte;Minuman;16;75.000,50;10,0;1.234,5;Pengiriman cepat
+TRX-0023;17 Jun 2026;hendra kusuma;jakarta;Matcha  Latte; MAKANAN ;12;1.250.000,50;0,0;abc;
+TRX-0024;07.04.2026;GITA  PERMATASARI;  surabaya ;ROTI BAKAR;Minuman;13;1.250.000,50;0,0;16.250.006,50;
+TRX-0025;2026-08-18; eka  putri;jakarta  selatan; Teh Tarik ;Snack;4;85.500,00;2,5;;  prioritas  
+TRX-0026;30/09/2026;RAMA WIJAYA;Yogyakarta;Nasi Goreng; MAKANAN ;10;85.500,00;5,5;807.975,00;Pelanggan tetap
+TRX-0027;30 Jul 2026;  Budi  Santoso ;Semarang;Mie  Ayam;Snack;6;1.250.000,50;10,0;6.750.002,70;
+TRX-0028;15.06.2026; eka  putri;Jakarta Selatan;Mie  Ayam; MAKANAN ;19;85.500,00;0,0;1.624.500,00;
+TRX-0029;;hendra kusuma;bandung;ROTI BAKAR;Minuman;11;250.000,25;12,25;2.413.127,41;
+TRX-0030;27/09/2026;RAMA WIJAYA;  yogyakarta;ROTI BAKAR;Minuman;7;18.750,00;12,25;115.171,88;Promo akhir pekan
+TRX-0031;8 Oct 2026;citra   lestari;  yogyakarta;ROTI BAKAR;Minuman;16;250.000,25;0,0;4.000.004,00;
+TRX-0032;09.10.2026;  lukman hakim ;Yogyakarta; Teh Tarik ;Makanan;19;32.500,75;20,0;494.011,40;  prioritas  
+TRX-0033;2026-08-12;  Budi  Santoso ;Yogyakarta;ROTI BAKAR; snack ;17;25.000,00;20,0;340.000,00;
+TRX-0034;28/04/2026; eka  putri;jakarta  selatan;Kue Cubit;Snack;1;1.250.000,50;20,0;1.000.000,40;
+TRX-0035;21 Mar 2026;  Budi  Santoso ; JAKARTA ;ROTI BAKAR; snack ;;75.000,50;15,5;507.003,38;Pelanggan tetap
+TRX-0036;27.07.2026;hendra kusuma;BANDUNG;Mie  Ayam;Makanan;17;45.000,00;20,0;612.000,00;
+TRX-0037;2026-08-10;Fajar Nugroho ; Bandung ;Matcha  Latte;Snack;18;32.500,75;5,5;552.837,76;  prioritas  
+TRX-0038;26/03/2026;RAMA WIJAYA;jakarta  selatan;Es  Kopi Gula Aren; MAKANAN ;;75.000,50;0,0;975.006,50;Promo akhir pekan
+TRX-0039;4 Mar 2026;  Budi  Santoso ;  surabaya ; Teh Tarik ;Minuman;;120.000,00;20,0;1.536.000,00;
+TRX-0040;07.07.2026;Indah   Sari ;Jakarta Selatan;Kue Cubit;Snack;17;15000,50;0,0;255.008,50;
+TRX-0041;2026-08-20;hendra kusuma;Medan;Café Latte;Makanan;19;75.000,50;0,0;1.425.009,50;
+TRX-0042;09/09/2026; eka  putri;Medan;Kopi  Susu;Makanan;10;32.500,75;;;
+TRX-0043;30 Jan 2026;GITA  PERMATASARI;jakarta;Kue Cubit;minuman;16;85.500,00;15,5;1.155.960,00;
+TRX-0044;19.03.2026;ANI WIJAYA;jakarta;Matcha  Latte;Snack;14;85.500,00;12,25;1.050.367,50;Pengiriman cepat
+TRX-0045;2026-02-08;Dedi Pratama;  yogyakarta;Mie  Ayam; MAKANAN ;11;18.750,00;12,25;180.984,38;
+TRX-0046;05/09/2026;Kartika Dewi;  yogyakarta;Matcha  Latte; MAKANAN ;6;;5,5;184.279,25;
+TRX-0047;15 Feb 2026;;Medan;Mie  Ayam;Minuman;14;32.500,75;15,5;384.483,87;Pengiriman cepat
+TRX-0048;19.09.2026;RAMA WIJAYA;jakarta; Teh Tarik ;Minuman;4;32.500,75;2,5;126.752,93;  prioritas  
+TRX-0049;2026-01-21;;jakarta  selatan;Matcha  Latte;Snack;3;45.000,00;15,5;114.075,00;
+TRX-0050;27/08/2026;Kartika Dewi;jakarta  selatan;Matcha  Latte; snack ;16;45.000,00;10,0;648.000,00;Pengiriman cepat
+TRX-0051;9 Jun 2026;GITA  PERMATASARI;Yogyakarta;Café Latte;Makanan;;120.000,00;20,0;1.536.000,00;
+TRX-0052;09.06.2026;  lukman hakim ;bandung; Teh Tarik ;;1;18.750,00;12,25;16.453,12;
+TRX-0053;2026-01-17;  lukman hakim ;Jakarta Selatan;ROTI BAKAR; MAKANAN ;6;25.000,00;12,25;131.625,00;
+TRX-0054;06/04/2026;citra   lestari;Yogyakarta;Kue Cubit;Makanan;6;85.500,00;10,0;461.700,00;
+TRX-0055;17 Mar 2026;ANI WIJAYA;  yogyakarta; Teh Tarik ;Makanan;1;32.500,75;2,5;31.688,23;
+TRX-0056;17.03.2026;Fajar Nugroho ;jakarta;Nasi Goreng;Makanan;13;18.750,00;20,0;195.000,00;  prioritas  
+TRX-0057;2026-08-29;  lukman hakim ; JAKARTA ;Mie  Ayam;Snack;;45.000,00;20,0;;Pengiriman cepat
+TRX-0058;16/05/2026;Indah   Sari ;;Café Latte; snack ;9;250.000,25;20,0;1.800.001,80;
+TRX-0059;11 Jun 2026;Kartika Dewi;Yogyakarta; Teh Tarik ; MAKANAN ;5;32.500,75;5,5;153.566,04;Pengiriman cepat
+TRX-0060;06.10.2026;Fajar Nugroho ;jakarta;Kopi  Susu;Makanan;5;75.000,50;0,0;375.002,50;
+TRX-0061;2026-10-01;Dedi Pratama;Yogyakarta;Nasi Goreng; snack ;18;45.000,00;20,0;648.000,00;
+TRX-0062;20/06/2026;Dedi Pratama;Yogyakarta;Mie  Ayam;Makanan;5;85.500,00;10,0;tidak diketahui;
+TRX-0063;25 Mar 2026;  lukman hakim ;  surabaya ;Es  Kopi Gula Aren;Makanan;13;18.750,00;15,5;205.968,75;
+TRX-0064;16.01.2026;citra   lestari;  surabaya ;Kue Cubit;minuman;12;45.000,00;2,5;526.500,00;  prioritas  
+TRX-0065;2026-08-23; eka  putri;  yogyakarta;ROTI BAKAR; snack ;15;25.000,00;20,0;300.000,00;
+TRX-0066;18/06/2026;  lukman hakim ;Medan;Croissant; snack ;1;1.250.000,50;5,5;1.181.250,47;Promo akhir pekan
+TRX-0067;14 Sep 2026;  Budi  Santoso ; JAKARTA ;Es  Kopi Gula Aren;Snack;20;45.000,00;2,5;877.500,00;
+TRX-0068;25.09.2026;citra   lestari;bandung;Kue Cubit; MAKANAN ;16;120.000,00;0,0;1.920.000,00;
+TRX-0069;2026-03-15;  Budi  Santoso ;BANDUNG;Kopi  Susu; snack ;9;45.000,00;0,0;405.000,00;
+TRX-0070;11/05/2026;  lukman hakim ;Surabaya;Café Latte;Minuman;18;1.250.000,50;5,5;21.262.508,50;
+TRX-0071;16 Mar 2026;Indah   Sari ;Semarang;Matcha  Latte;Snack;3;85.500,00;10,0;230.850,00;
+TRX-0072;04.08.2026;hendra kusuma;Yogyakarta;Mie  Ayam; MAKANAN ;17;32.500,75;2,5;538.699,93;  prioritas  
+TRX-0073;2026-06-14;Kartika Dewi;jakarta;Croissant;Makanan;7;75.000,50;15,5;443.627,96;
+TRX-0074;24/08/2026;ANI WIJAYA;jakarta;Nasi Goreng;Snack;6;120.000,00;2,5;702.000,00;
+TRX-0075;10 Jan 2026;Fajar Nugroho ; JAKARTA ;Mie  Ayam; snack ;;25.000,00;;80.000,00;Pengiriman cepat
+TRX-0076;02.07.2026;ANI WIJAYA;  surabaya ;Croissant; snack ;1;32.500,75;20,0;26.000,60;
+TRX-0077;2026-07-15;  lukman hakim ;jakarta; Teh Tarik ;Makanan;11;1.250.000,50;;12.375.004,95;
+TRX-0078;13/02/2026;ANI WIJAYA;jakarta;Nasi Goreng;Minuman;1;85.500,00;15,5;72.247,50;
+TRX-0079;17 Feb 2026;hendra kusuma;bandung;Café Latte; MAKANAN ;14;18.750,00;10,0;236.250,00;
+TRX-0080;04.04.2026;Kartika Dewi;Yogyakarta;Mie  Ayam;Makanan;6;250.000,25;0,0;1.500.001,50;
+TRX-0081;2026-04-12;hendra kusuma; JAKARTA ;Kopi  Susu; snack ;14;250.000,25;20,0;2.800.002,80;Promo akhir pekan
+TRX-0082;21/05/2026;  Budi  Santoso ;Yogyakarta; Teh Tarik ;;8;85.500,00;0,0;684.000,00;
+TRX-0083;21 Jul 2026;hendra kusuma; Bandung ;Café Latte;Makanan;12;1.250.000,50;20,0;12.000.004,80;
+TRX-0084;10.07.2026;Kartika Dewi;; Teh Tarik ;Snack;9;25.000,00;20,0;180.000,00;
+TRX-0085;2026-04-07;Fajar Nugroho ;Semarang;Kue Cubit;Minuman;13;18.750,00;2,5;237.656,25;
+TRX-0086;31/05/2026;;bandung;Café Latte;Makanan;350;250.000,25;20,0;2.200.002,20;
+TRX-0087;1 Mar 2026;  lukman hakim ;Semarang;Matcha  Latte;Makanan;3;120.000,00;0,0;360.000,00;Minta struk
+TRX-0088;22.01.2026;Kartika Dewi;Medan;Es  Kopi Gula Aren;Snack;16;15000,50;0,0;dua belas;
+TRX-0089;2026-05-04;Indah   Sari ;Surabaya;Es  Kopi Gula Aren; MAKANAN ;16;15000,50;2,5;dua belas;Pengiriman cepat
+TRX-0090;16/03/2026;;jakarta;Matcha  Latte; MAKANAN ;17;1.250.000,50;5,5;20.081.258,03;
+TRX-0091;26 Feb 2026;  lukman hakim ; Bandung ;Matcha  Latte;Snack;;15000,50;5,5;14.175,47;Pelanggan tetap
+TRX-0092;05.10.2026;  Budi  Santoso ;  yogyakarta;Matcha  Latte; snack ;19;18.750,00;20,0;285.000,00;
+TRX-0093;2026-04-30;  lukman hakim ;jakarta;ROTI BAKAR;Snack;14;32.500,75;20,0;364.008,40;
+TRX-0094;13/04/2026;RAMA WIJAYA;Jakarta Selatan;Café Latte;Makanan;13;1.250.000,50;20,0;13.000.005,20;
+TRX-0095;13 Mar 2026;  Budi  Santoso ;Yogyakarta;Café Latte;minuman;8;45.000,00;20,0;288.000,00;
+TRX-0096;17.10.2026;RAMA WIJAYA; JAKARTA ; Teh Tarik ;Minuman;19;45.000,00;12,25;750.262,50;
+TRX-0097;2026-08-20;Indah   Sari ;  surabaya ;ROTI BAKAR;Minuman;19;250.000,25;15,5;4.013.754,01;
+TRX-0098;05/04/2026;Fajar Nugroho ;Yogyakarta;Café Latte; MAKANAN ;5;18.750,00;12,25;82.265,62;Minta struk
+TRX-0099;29 Aug 2026;RAMA WIJAYA;BANDUNG;Mie  Ayam;Makanan;12;;20,0;12.000.004,80;Pelanggan tetap
+TRX-0100;27.08.2026;Dedi Pratama;bandung;Matcha  Latte; MAKANAN ;5;45.000,00;10,0;202.500,00;
+TRX-0101;2026-05-04;  lukman hakim ;  surabaya ;Kue Cubit;Snack;;85.500,00;10,0;1.385.100,00;  prioritas  
+TRX-0102;22/07/2026;ANI WIJAYA;jakarta;Es  Kopi Gula Aren;Makanan;10;18.750,00;12,25;164.531,25;
+TRX-0103;13 Jul 2026;Indah   Sari ;BANDUNG;Kue Cubit; MAKANAN ;8;1.250.000,50;0,0;10.000.004,00;Pengiriman cepat
+TRX-0104;02.03.2026; eka  putri; JAKARTA ;Es  Kopi Gula Aren;Snack;8;25.000,00;12,25;dua belas;
+TRX-0105;2026-07-17;  Budi  Santoso ;  surabaya ;Kopi  Susu;Snack;14;120.000,00;12,25;1.474.200,00;Pengiriman cepat
+TRX-0106;30/05/2026;  lukman hakim ;jakarta;Kopi  Susu; MAKANAN ;16;25.000,00;20,0;320.000,00;
+TRX-0107;10 Apr 2026; eka  putri;bandung;Mie  Ayam;minuman;13;32.500,75;15,5;357.020,74;
+TRX-0108;13.04.2026;hendra kusuma; JAKARTA ;Nasi Goreng;Snack;11;15000,50;15,5;139.429,65;
+TRX-0109;2026-02-19;  lukman hakim ; Bandung ;ROTI BAKAR;Snack;19;75.000,50;20,0;1.140.007,60;Pengiriman cepat
+TRX-0110;06/03/2026;citra   lestari;bandung;ROTI BAKAR;Minuman;4;1.250.000,50;15,5;4.225.001,69;
+TRX-0111;20 Sep 2026;GITA  PERMATASARI;Surabaya;Kopi  Susu;Makanan;4;120.000,00;;;
+TRX-0112;31.08.2026;RAMA WIJAYA;Surabaya;ROTI BAKAR;Minuman;3;120.000,00;5,5;340.200,00;Minta struk
+TRX-0113;2026-04-18;  Budi  Santoso ;bandung;Café Latte;;;85.500,00;0,0;256.500,00;
+TRX-0114;18/01/2026;Fajar Nugroho ;bandung;Café Latte;Snack;15;25.000,00;;354.375,00;Pelanggan tetap
+TRX-0115;4 Jul 2026; eka  putri;BANDUNG;Es  Kopi Gula Aren; snack ;14;32.500,75;;455.010,50;
+TRX-0116;28.01.2026;citra   lestari;jakarta;Mie  Ayam;Minuman;15;45.000,00;20,0;540.000,00;  prioritas  
+TRX-0117;2026-09-11; eka  putri;Semarang;ROTI BAKAR; MAKANAN ;2;32.500,75;15,5;54.926,27;
+TRX-0118;08/03/2026;Indah   Sari ;Jakarta Selatan;ROTI BAKAR; snack ;15;18.750,00;2,5;Rp 50.000;
+TRX-0119;5 Feb 2026;citra   lestari;jakarta;Nasi Goreng;minuman;11;250.000,25;0,0;2.750.002,75;
+TRX-0120;13.08.2026;Fajar Nugroho ;  yogyakarta;Es  Kopi Gula Aren;Snack;14;250.000,25;5,5;3.307.503,31;
+TRX-0121;2026-06-18;ANI WIJAYA;  yogyakarta;Kue Cubit;minuman;1;75.000,50;15,5;63.375,42;
+TRX-0122;09/05/2026;  Budi  Santoso ;Surabaya;Kue Cubit;Makanan;19;1.250.000,50;20,0;19.000.007,60;  prioritas  
+TRX-0123;2 Mar 2026;ANI WIJAYA;bandung;Kopi  Susu;;12;1.250.000,50;12,25;13.162.505,26;
+TRX-0124;16.03.2026;  Budi  Santoso ;bandung;Es  Kopi Gula Aren;Snack;6;25.000,00;2,5;146.250,00;
+TRX-0125;2026-05-25;Kartika Dewi;BANDUNG;Nasi Goreng; MAKANAN ;14;120.000,00;5,5;abc;Pengiriman cepat
+TRX-0126;24/05/2026;RAMA WIJAYA;Yogyakarta; Teh Tarik ;Snack;17;45.000,00;10,0;688.500,00;
+TRX-0127;3 Mar 2026; eka  putri;Medan;Es  Kopi Gula Aren;Makanan;8;250.000,25;20,0;1.600.001,60;
+TRX-0128;23.08.2026;hendra kusuma;Yogyakarta;Kopi  Susu;Snack;20;25.000,00;5,5;472.500,00;Minta struk
+TRX-0129;; eka  putri;bandung;Croissant;;16;32.500,75;;520.012,00;
+TRX-0130;25/10/2026;Dedi Pratama; JAKARTA ;Kue Cubit; snack ;7;;20,0;7.000.002,80;
+TRX-0131;1 Jul 2026;  lukman hakim ;;Kopi  Susu; snack ;4;25.000,00;2,5;97.500,00;
+TRX-0132;11.01.2026;citra   lestari;  surabaya ;Mie  Ayam;Minuman;11;120.000,00;12,25;1.158.300,00;
+TRX-0133;2026-04-08;Kartika Dewi;  surabaya ;Es  Kopi Gula Aren;Snack;15;25.000,00;10,0;337.500,00;
+TRX-0134;22/07/2026;  Budi  Santoso ;  yogyakarta;ROTI BAKAR; snack ;7;85.500,00;10,0;abc;
+TRX-0135;22 Jan 2026;  Budi  Santoso ;BANDUNG;Café Latte; MAKANAN ;10;25.000,00;12,25;219.375,00;
+TRX-0136;04.01.2026;ANI WIJAYA;Jakarta Selatan;Café Latte;minuman;2;25.000,00;;47.250,00;Promo akhir pekan
+TRX-0137;2026-08-16;  Budi  Santoso ;Yogyakarta;Café Latte;Snack;14;120.000,00;5,5;;
+TRX-0138;26/06/2026; eka  putri;BANDUNG;Café Latte;Snack;1;15000,50;10,0;13.500,45;
+TRX-0139;8 Mar 2026;RAMA WIJAYA;Semarang;Mie  Ayam;minuman;14;15000,50;15,5;177.455,92;
+TRX-0140;13.02.2026;hendra kusuma; JAKARTA ;Nasi Goreng;Minuman;17;45.000,00;12,25;671.287,50;
+TRX-0141;2026-04-21;Kartika Dewi;Yogyakarta;Kue Cubit;Minuman;3;32.500,75;0,0;97.502,25;
+TRX-0142;03/06/2026;RAMA WIJAYA;Medan;Café Latte;Minuman;1;75.000,50;10,0;67.500,45;
+TRX-0143;26 Mar 2026;RAMA WIJAYA;Jakarta Selatan;Matcha  Latte;minuman;7;;12,25;199.635,86;
+TRX-0144;14.08.2026;RAMA WIJAYA;Jakarta Selatan;Nasi Goreng; snack ;14;250.000,25;20,0;2.800.002,80;
+TRX-0145;2026-02-24;citra   lestari;  surabaya ;Café Latte;Minuman;;120.000,00;0,0;1.680.000,00;
+TRX-0146;21/05/2026;ANI WIJAYA;Semarang; Teh Tarik ;Makanan;16;75.000,50;12,25;1.053.007,02;Promo akhir pekan
+TRX-0147;17 Jul 2026;Kartika Dewi;  surabaya ;Nasi Goreng;Snack;13;85.500,00;10,0;1.000.350,00;Pelanggan tetap
+TRX-0148;23.05.2026;RAMA WIJAYA;jakarta  selatan;Café Latte;Makanan;15;75.000,50;15,5;950.631,34;Pengiriman cepat
+TRX-0149;2026-02-07;  lukman hakim ;Medan;Café Latte;Makanan;1;75.000,50;5,5;70.875,47;
+TRX-0150;19/04/2026;Kartika Dewi;BANDUNG;Kopi  Susu;minuman;6;25.000,00;10,0;tidak diketahui;
+TRX-0151;23 Jan 2026;  Budi  Santoso ;Surabaya;ROTI BAKAR;Snack;7;;2,5;511.878,41;
+TRX-0152;10.10.2026;Indah   Sari ;Surabaya;Café Latte;Minuman;19;75.000,50;5,5;1.346.633,98;
+TRX-0153;2026-03-31;;Surabaya;Café Latte;Minuman;12;75.000,50;5,5;850.505,67;
+TRX-0154;16/02/2026;Fajar Nugroho ;jakarta  selatan;Es  Kopi Gula Aren;;11;1.250.000,50;5,5;Rp 50.000;
+TRX-0155;3 Jun 2026;GITA  PERMATASARI;jakarta;Kopi  Susu; snack ;;250.000,25;15,5;4.013.754,01;
+TRX-0156;28.07.2026;ANI WIJAYA;  yogyakarta;ROTI BAKAR;Makanan;14;25.000,00;20,0;280.000,00;
+TRX-0157;2026-04-01;Dedi Pratama;bandung;Kopi  Susu;minuman;8;75.000,50;10,0;540.003,60;  prioritas  
+TRX-0158;11/05/2026;  lukman hakim ; JAKARTA ;Matcha  Latte;Minuman;13;15000,50;5,5;184.281,14;
+TRX-0159;21 Jan 2026;hendra kusuma;Medan; Teh Tarik ;minuman;4;1.250.000,50;20,0;4.000.001,60;
+TRX-0160;19.04.2026; eka  putri;jakarta;Croissant;Snack;1;75.000,50;0,0;75.000,50;Promo akhir pekan
+TRX-0161;2026-10-24;Fajar Nugroho ;Jakarta Selatan;ROTI BAKAR;Minuman;3;45.000,00;20,0;108.000,00;
+TRX-0162;07/07/2026;RAMA WIJAYA;Medan;Kopi  Susu;;6;45.000,00;0,0;270.000,00;
+TRX-0163;20 Feb 2026;RAMA WIJAYA;;Kopi  Susu; snack ;3;45.000,00;15,5;114.075,00;Pengiriman cepat
+TRX-0164;10.03.2026;Fajar Nugroho ;  surabaya ;Kue Cubit; snack ;8;120.000,00;;811.200,00;Minta struk
+TRX-0165;2026-05-17;hendra kusuma;jakarta;Nasi Goreng;minuman;12;250.000,25;20,0;2.400.002,40;Minta struk
+TRX-0166;21/09/2026;ANI WIJAYA;jakarta  selatan;Matcha  Latte;minuman;6;32.500,75;0,0;195.004,50;
+TRX-0167;18 Jul 2026; eka  putri;;Nasi Goreng;Minuman;18;15000,50;10,0;243.008,10;
+TRX-0168;30.04.2026;hendra kusuma;bandung;Mie  Ayam;Minuman;7;25.000,00;20,0;140.000,00;
+TRX-0169;2026-10-14;citra   lestari;  yogyakarta;Kopi  Susu;minuman;5;250.000,25;20,0;1.000.001,00;
+TRX-0170;02/09/2026; eka  putri;;Es  Kopi Gula Aren;Makanan;4;18.750,00;0,0;75.000,00;  prioritas  
+TRX-0171;3 Jun 2026;  lukman hakim ;Jakarta Selatan;ROTI BAKAR;minuman;9;18.750,00;;135.000,00;Minta struk
+TRX-0172;01.09.2026; eka  putri; Bandung ;Mie  Ayam; MAKANAN ;15;250.000,25;12,25;3.290.628,29;
+TRX-0173;2026-06-24;  lukman hakim ;Jakarta Selatan;ROTI BAKAR;Makanan;11;1.250.000,50;10,0;12.375.004,95;Pengiriman cepat
+TRX-0174;19/09/2026;  lukman hakim ;  yogyakarta;ROTI BAKAR;Snack;4;25.000,00;5,5;94.500,00;
+TRX-0175;8 May 2026;GITA  PERMATASARI;Semarang;Es  Kopi Gula Aren;Minuman;15;85.500,00;10,0;1.154.250,00;
+TRX-0176;22.06.2026;;bandung;ROTI BAKAR; snack ;1;1.250.000,50;15,5;1.056.250,42;
+TRX-0177;2026-03-07;  lukman hakim ; Bandung ; Teh Tarik ; snack ;20;1.250.000,50;20,0;20.000.008,00;Minta struk
+TRX-0178;18/02/2026;  lukman hakim ; Bandung ;Kopi  Susu; snack ;16;32.500,75;10,0;468.010,80;
+TRX-0179;2 Jan 2026;  lukman hakim ;Medan;Café Latte;Minuman;15;75.000,50;15,5;950.631,34;Pengiriman cepat
+TRX-0180;10.08.2026;GITA  PERMATASARI;Semarang; Teh Tarik ;Minuman;12;250.000,25;20,0;2.400.002,40;
+TRX-0181;2026-07-24;Indah   Sari ; Bandung ; Teh Tarik ;Snack;8;15000,50;12,25;105.303,51;
+TRX-0182;23/10/2026;Kartika Dewi;bandung;Café Latte;minuman;1;32.500,75;20,0;26.000,60;
+TRX-0183;9 Jan 2026;Fajar Nugroho ;  yogyakarta;Kopi  Susu; MAKANAN ;13;1.250.000,50;5,5;15.356.256,14;
+TRX-0184;19.10.2026;RAMA WIJAYA;Medan;ROTI BAKAR; snack ;1;1.250.000,50;10,0;1.125.000,45;
+TRX-0185;2026-02-16;RAMA WIJAYA;; Teh Tarik ; snack ;16;45.000,00;;648.000,00;Promo akhir pekan
+TRX-0186;26/05/2026;  Budi  Santoso ; Bandung ;ROTI BAKAR; MAKANAN ;2;85.500,00;2,5;166.725,00;
+TRX-0187;14 Apr 2026;  Budi  Santoso ;  yogyakarta;Nasi Goreng;Snack;16;1.250.000,50;5,5;18.900.007,56;
+TRX-0188;12.04.2026;Dedi Pratama;jakarta  selatan;Matcha  Latte;Minuman;;45.000,00;10,0;283.500,00;
+TRX-0189;2026-01-01;Dedi Pratama;jakarta;Matcha  Latte; snack ;19;32.500,75;5,5;583.550,97;
+TRX-0190;16/10/2026;ANI WIJAYA;bandung;Matcha  Latte;Minuman;3;120.000,00;10,0;324.000,00;Minta struk
+TRX-0191;27 Jul 2026;  lukman hakim ; JAKARTA ; Teh Tarik ;minuman;8;75.000,50;10,0;540.003,60;
+TRX-0192;07.06.2026;ANI WIJAYA;jakarta  selatan;Nasi Goreng;minuman;19;32.500,75;12,25;541.868,75;
+TRX-0193;2026-02-13;hendra kusuma;Jakarta Selatan;ROTI BAKAR;Makanan;20;45.000,00;12,25;789.750,00;
+TRX-0194;05/01/2026;RAMA WIJAYA;Semarang;Café Latte;Makanan;16;15000,50;20,0;192.006,40;
+TRX-0195;15 Oct 2026;  Budi  Santoso ;  yogyakarta;Kue Cubit;minuman;5;45.000,00;12,25;197.437,50;
+TRX-0196;01.08.2026;ANI WIJAYA;Medan;Café Latte;minuman;16;15000,50;15,5;202.806,76;
+TRX-0197;2026-06-09;ANI WIJAYA;Semarang;Croissant; MAKANAN ;1;75.000,50;15,5;63.375,42;
+TRX-0198;22/03/2026;hendra kusuma; JAKARTA ;Kopi  Susu; snack ;9;75.000,50;20,0;540.003,60;
+TRX-0199;18 Aug 2026;Dedi Pratama;BANDUNG;Kue Cubit;Makanan;14;75.000,50;10,0;945.006,30;Pengiriman cepat
+TRX-0200;27.08.2026;Fajar Nugroho ;jakarta  selatan;Matcha  Latte; MAKANAN ;15;45.000,00;2,5;658.125,00;
+TRX-0201;2026-05-01; eka  putri;Yogyakarta;Nasi Goreng;minuman;19;32.500,75;5,5;583.550,97;
+TRX-0202;19/02/2026;Fajar Nugroho ;Yogyakarta;Mie  Ayam;;13;15000,50;12,25;171.118,20;Pelanggan tetap
+TRX-0203;19 Sep 2026;RAMA WIJAYA; Bandung ;Kopi  Susu;Minuman;17;18.750,00;2,5;310.781,25;
+TRX-0204;17.02.2026;Indah   Sari ;Medan;Café Latte;Makanan;5;250.000,25;0,0;1.250.001,25;Pengiriman cepat
+TRX-0205;2026-05-01;GITA  PERMATASARI;bandung;Mie  Ayam;Minuman;12;1.250.000,50;;-;
+TRX-0206;13/10/2026;ANI WIJAYA;BANDUNG;ROTI BAKAR; MAKANAN ;8;85.500,00;12,25;600.210,00;
+TRX-0207;25 Oct 2026;  Budi  Santoso ;Medan;Nasi Goreng; MAKANAN ;9;250.000,25;10,0;2.025.002,03;
+TRX-0208;11.10.2026;ANI WIJAYA; Bandung ;Mie  Ayam;Minuman;20;85.500,00;5,5;1.615.950,00;  prioritas  
+TRX-0209;;  Budi  Santoso ;Yogyakarta;Kopi  Susu;Minuman;3;120.000,00;10,0;324.000,00;
+TRX-0210;25/09/2026;  lukman hakim ; Bandung ;Café Latte;Minuman;8;18.750,00;5,5;141.750,00;Minta struk
+TRX-0211;6 Jul 2026;GITA  PERMATASARI;Surabaya;Kue Cubit;Snack;500;85.500,00;0,0;342.000,00;
+TRX-0212;13.07.2026;Fajar Nugroho ;  surabaya ;Es  Kopi Gula Aren;;15;1.250.000,50;5,5;17.718.757,09;
+TRX-0213;2026-07-09;GITA  PERMATASARI; Bandung ;Matcha  Latte; snack ;20;18.750,00;0,0;375.000,00;
+TRX-0214;18/09/2026;Kartika Dewi;Semarang;Kue Cubit; snack ;3;32.500,75;;78.001,80;
+TRX-0215;17 Oct 2026; eka  putri; JAKARTA ;Croissant;minuman;3;32.500,75;15,5;82.389,40;Minta struk
+TRX-0216;24.06.2026;Dedi Pratama;Yogyakarta;Croissant;Makanan;16;1.250.000,50;5,5;18.900.007,56;
+TRX-0217;2026-08-02; eka  putri;Yogyakarta;ROTI BAKAR; MAKANAN ;2;250.000,25;5,5;472.500,47;
+TRX-0218;22/02/2026;Kartika Dewi;  surabaya ;Nasi Goreng;Makanan;8;15000,50;15,5;101.403,38;
+TRX-0219;7 Oct 2026;Kartika Dewi;Yogyakarta;Kue Cubit; snack ;12;75.000,50;2,5;877.505,85;
+TRX-0220;18.04.2026;  Budi  Santoso ;Medan; Teh Tarik ;Snack;20;85.500,00;10,0;1.539.000,00;
+TRX-0221;2026-07-04;;Semarang;ROTI BAKAR;Makanan;10;32.500,75;10,0;292.506,75;
+TRX-0222;23/02/2026;hendra kusuma;BANDUNG;Nasi Goreng; snack ;5;85.500,00;2,5;416.812,50;
+TRX-0223;22 Oct 2026;Kartika Dewi;Jakarta Selatan;Kue Cubit;Snack;12;45.000,00;15,5;456.300,00;
+TRX-0224;27.03.2026; eka  putri;  yogyakarta;ROTI BAKAR;Snack;14;120.000,00;15,5;1.419.600,00;
+TRX-0225;2026-07-01;GITA  PERMATASARI;jakarta;Croissant;Snack;7;120.000,00;12,25;737.100,00;
+TRX-0226;05/01/2026;ANI WIJAYA;jakarta  selatan;Matcha  Latte;Makanan;3;75.000,50;0,0;225.001,50;Pelanggan tetap
+TRX-0227;27 Jan 2026;Indah   Sari ;Jakarta Selatan;Mie  Ayam; snack ;20;250.000,25;15,5;4.225.004,22;
+TRX-0228;10.09.2026;hendra kusuma; Bandung ;Es  Kopi Gula Aren;Minuman;9;25.000,00;0,0;225.000,00;
+TRX-0229;2026-09-18;RAMA WIJAYA;  surabaya ;Kopi  Susu;minuman;3;25.000,00;2,5;73.125,00;
+TRX-0230;30/01/2026;ANI WIJAYA;Semarang;Croissant; snack ;20;25.000,00;;400.000,00;Minta struk
+TRX-0231;5 Apr 2026;RAMA WIJAYA;bandung;Kue Cubit;Snack;9;85.500,00;20,0;615.600,00;
+TRX-0232;02.05.2026;  lukman hakim ;Semarang;Croissant;Minuman;18;250.000,25;20,0;3.600.003,60;
+TRX-0233;2026-06-15;  lukman hakim ;Surabaya;Nasi Goreng;minuman;15;120.000,00;12,25;1.579.500,00;  prioritas  
+TRX-0234;30/05/2026;hendra kusuma;Surabaya;Kopi  Susu;minuman;18;25.000,00;10,0;405.000,00;Promo akhir pekan
+TRX-0235;; eka  putri;;ROTI BAKAR;Snack;6;18.750,00;12,25;98.718,75;Pengiriman cepat
+TRX-0236;31.07.2026;GITA  PERMATASARI;bandung;Matcha  Latte;Makanan;16;18.750,00;10,0;270.000,00;
+TRX-0237;2026-04-26;citra   lestari;  yogyakarta;Kue Cubit;Minuman;1;250.000,25;2,5;243.750,24;  prioritas  
+TRX-0238;23/03/2026;  lukman hakim ;Semarang;Croissant;Minuman;14;18.750,00;;221.812,50;
+TRX-0239;11 Feb 2026;ANI WIJAYA;bandung;Croissant; MAKANAN ;16;45.000,00;20,0;576.000,00;Pengiriman cepat
+TRX-0240;18.03.2026;  Budi  Santoso ;Semarang;Kue Cubit; snack ;3;85.500,00;15,5;216.742,50;
+TRX-0241;2026-02-21;Kartika Dewi;BANDUNG;Kue Cubit;Snack;12;45.000,00;12,25;473.850,00;
+TRX-0242;19/03/2026;  lukman hakim ;Medan;Es  Kopi Gula Aren; MAKANAN ;2;120.000,00;2,5;234.000,00;Pelanggan tetap
+TRX-0243;21 Aug 2026;  Budi  Santoso ;Jakarta Selatan;Matcha  Latte;Snack;14;75.000,50;15,5;887.255,91;
+TRX-0244;26.05.2026;ANI WIJAYA;  yogyakarta;Matcha  Latte;minuman;4;250.000,25;5,5;945.000,94;
+TRX-0245;2026-10-01;  Budi  Santoso ;  yogyakarta;Es  Kopi Gula Aren;Snack;17;45.000,00;;abc;
+TRX-0246;01/07/2026;Indah   Sari ;bandung;Kue Cubit;Snack;19;25.000,00;15,5;401.375,00;
+TRX-0247;27 Jun 2026;Kartika Dewi;Medan;ROTI BAKAR; MAKANAN ;15;250.000,25;10,0;3.375.003,38;
+TRX-0248;07.10.2026;Indah   Sari ; Bandung ;ROTI BAKAR;minuman;18;15000,50;20,0;216.007,20;
+TRX-0249;2026-06-27; eka  putri;jakarta; Teh Tarik ;Minuman;;15000,50;12,25;92.140,57;Pengiriman cepat
+TRX-0250;11/08/2026;Fajar Nugroho ;Medan;Café Latte; MAKANAN ;11;;10,0;742.504,95;
+TRX-0251;19 Oct 2026;GITA  PERMATASARI;jakarta  selatan;Nasi Goreng;minuman;8;1.250.000,50;15,5;8.450.003,38;  prioritas  
+TRX-0252;16.04.2026;hendra kusuma;Yogyakarta; Teh Tarik ; MAKANAN ;4;32.500,75;20,0;104.002,40;
+TRX-0253;2026-06-08;Indah   Sari ; JAKARTA ;ROTI BAKAR;Makanan;6;45.000,00;2,5;263.250,00;
+TRX-0254;24/07/2026;Indah   Sari ;  yogyakarta;Mie  Ayam; snack ;16;120.000,00;5,5;1.814.400,00;
+TRX-0255;18 Oct 2026;  Budi  Santoso ;  yogyakarta;Kue Cubit;Minuman;10;1.250.000,50;10,0;11.250.004,50;
+TRX-0256;11.05.2026;Indah   Sari ; JAKARTA ;Café Latte; MAKANAN ;4;45.000,00;10,0;162.000,00;
+TRX-0257;2026-07-25;RAMA WIJAYA;  yogyakarta;Kue Cubit; MAKANAN ;;15000,50;2,5;277.884,26;
+TRX-0258;26/02/2026;Indah   Sari ; Bandung ;Café Latte; MAKANAN ;7;15000,50;12,25;92.140,57;
+TRX-0259;19 Jul 2026;hendra kusuma;bandung;Kue Cubit;Makanan;18;25.000,00;2,5;438.750,00;
+TRX-0260;31.03.2026;Fajar Nugroho ;Yogyakarta;Matcha  Latte;Minuman;8;18.750,00;20,0;120.000,00;
+TRX-0261;2026-03-14;  Budi  Santoso ;Medan;Mie  Ayam;Makanan;1;25.000,00;15,5;21.125,00;
+TRX-0262;11/07/2026;hendra kusuma; Bandung ;Matcha  Latte;minuman;6;;20,0;-;
+TRX-0263;25 Aug 2026;RAMA WIJAYA;jakarta  selatan;Kue Cubit; snack ;12;85.500,00;12,25;900.315,00;Pelanggan tetap
+TRX-0264;13.10.2026;Dedi Pratama;Medan;Kopi  Susu; MAKANAN ;15;120.000,00;15,5;1.521.000,00;
+TRX-0265;2026-04-12;Fajar Nugroho ;BANDUNG;Kopi  Susu;Makanan;18;1.250.000,50;0,0;22.500.009,00;Promo akhir pekan
+TRX-0266;13/05/2026;ANI WIJAYA;Jakarta Selatan;Nasi Goreng;minuman;15;32.500,75;10,0;438.760,12;Pelanggan tetap
+TRX-0267;5 Apr 2026;Kartika Dewi;  surabaya ;Kue Cubit; MAKANAN ;3;15000,50;10,0;40.501,35;
+TRX-0268;11.07.2026;Kartika Dewi;Semarang;Kue Cubit;Minuman;15;120.000,00;15,5;1.521.000,00;
+TRX-0269;2026-06-18; eka  putri;BANDUNG;Croissant;Snack;18;1.250.000,50;5,5;21.262.508,50;
+TRX-0270;23/03/2026;  Budi  Santoso ;Medan;Matcha  Latte;minuman;10;32.500,75;15,5;274.631,34;  prioritas  
+TRX-0271;27 Apr 2026;Fajar Nugroho ;Jakarta Selatan;Croissant;Snack;16;25.000,00;10,0;360.000,00;
+TRX-0272;02.06.2026;RAMA WIJAYA;Semarang;Kopi  Susu; snack ;9;32.500,75;;285.194,08;Minta struk
+TRX-0273;2026-05-13;ANI WIJAYA;Semarang;Matcha  Latte;Snack;19;120.000,00;15,5;1.926.600,00;
+TRX-0274;11/08/2026;Fajar Nugroho ; Bandung ;Matcha  Latte;Makanan;17;32.500,75;2,5;538.699,93;
+TRX-0275;13 Oct 2026;hendra kusuma;jakarta;Café Latte; MAKANAN ;3;;20,0;205.200,00;
+TRX-0276;14.03.2026;;  surabaya ;Croissant;Minuman;4;25.000,00;10,0;;Pengiriman cepat
+TRX-0277;2026-07-15; eka  putri;jakarta  selatan;Kue Cubit;minuman;8;85.500,00;2,5;666.900,00;
+TRX-0278;11/10/2026;Fajar Nugroho ; JAKARTA ;Café Latte;Snack;18;75.000,50;15,5;1.140.757,60;  prioritas  
+TRX-0279;11 Feb 2026;citra   lestari;Surabaya;Croissant; MAKANAN ;8;250.000,25;5,5;1.890.001,89;
+TRX-0280;09.03.2026;GITA  PERMATASARI;Semarang;Es  Kopi Gula Aren;minuman;14;45.000,00;2,5;614.250,00;
+TRX-0281;2026-03-21;RAMA WIJAYA;jakarta  selatan;Es  Kopi Gula Aren;minuman;2;1.250.000,50;20,0;2.000.000,80;
+TRX-0282;10/09/2026;Indah   Sari ;Yogyakarta;Es  Kopi Gula Aren;minuman;16;15000,50;2,5;234.007,80;Promo akhir pekan
+TRX-0283;11 Mar 2026;Indah   Sari ;Medan;Nasi Goreng;Minuman;12;75.000,50;2,5;877.505,85;
+TRX-0284;12.10.2026;Kartika Dewi;  yogyakarta;Café Latte; MAKANAN ;10;85.500,00;2,5;833.625,00;Pengiriman cepat
+TRX-0285;;Dedi Pratama;jakarta  selatan;Es  Kopi Gula Aren;Makanan;17;;15,5;;
+TRX-0286;25/01/2026;RAMA WIJAYA;bandung;Kopi  Susu;minuman;7;85.500,00;5,5;565.582,50;Pelanggan tetap
+TRX-0287;8 Jul 2026;  Budi  Santoso ;BANDUNG;Croissant; MAKANAN ;7;25.000,00;2,5;;
+TRX-0288;30.08.2026;;Semarang;Café Latte; snack ;1;25.000,00;2,5;24.375,00;
+TRX-0289;2026-09-20; eka  putri; Bandung ;Kue Cubit;Minuman;3;45.000,00;0,0;135.000,00;
+TRX-0290;31/01/2026;hendra kusuma;Surabaya;Kopi  Susu; MAKANAN ;16;25.000,00;0,0;400.000,00;
+TRX-0291;14 Jul 2026;RAMA WIJAYA;Jakarta Selatan; Teh Tarik ; snack ;17;45.000,00;5,5;722.925,00;
+TRX-0292;20.10.2026;Dedi Pratama;jakarta  selatan;Mie  Ayam;Makanan;2;75.000,50;5,5;141.750,95;
+TRX-0293;2026-05-01;Kartika Dewi;Semarang;Kopi  Susu;;9;1.250.000,50;15,5;9.506.253,80;
+TRX-0294;17/10/2026; eka  putri;jakarta  selatan;Kue Cubit; snack ;9;15000,50;20,0;108.003,60;Pengiriman cepat
+TRX-0295;17 Aug 2026;Indah   Sari ;Yogyakarta;Mie  Ayam; snack ;5;1.250.000,50;;5.906.252,36;
+TRX-0001;2026-08-06;  lukman hakim ;Medan;Kue Cubit;Minuman;19;85.500,00;10,0;1.462.050,00;  prioritas  
+TRX-0002;02/07/2026;RAMA WIJAYA;Surabaya;Kopi  Susu; MAKANAN ;6;45.000,00;12,25;236.925,00;Pengiriman cepat
+TRX-0003;7 Mar 2026;  Budi  Santoso ;bandung;Es  Kopi Gula Aren;Snack;11;45.000,00;20,0;396.000,00;Pelanggan tetap
+TRX-0004;25.08.2026; eka  putri;Yogyakarta;Kue Cubit;minuman;20;18.750,00;20,0;300.000,00;Pengiriman cepat
+TRX-0005;2026-06-26;Dedi Pratama;Yogyakarta;Croissant; snack ;4;75.000,50;12,25;263.251,76;Minta struk
