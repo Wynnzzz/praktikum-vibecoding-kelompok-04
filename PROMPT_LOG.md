@@ -71,6 +71,7 @@ Hanya pasangan yang memang tercatat di log. Rencana proyek (bagian 9.3) meminta 
 | 38 | 30 Nov 2026 | Berwyn | Claude (Opus 5.5) | Memperbaiki temuan review PR #56 (batas NaN, kolom/parameter null, kolom bernama angka, banner lama) | [lihat #38](#entri-38) | Normalisasi `kolom`/`parameter` null di `validate_suggestions`, `SYSTEM_PROMPT` menyebut `"(semua)"`, guard batas tak terhingga & reset banner di `app.py`, 11 tes regresi; `232` pytest & `AppTest` lulus | Berhasil | Push & minta review ulang Marshaniswah |
 | 39 | 30 Nov 2026 | Berwyn | Claude (Opus 5.5) | Ringkasan teknik & pasangan sebelum/sesudah di atas PROMPT_LOG (#20) | [lihat #39](#entri-39) | Tabel 10 teknik dari Entri 1–38 dan 5 pasangan sebelum/sesudah yang tercatat, plus 1 baris BELUM ADA (constraint loader) | Berhasil | PR `Closes #20` |
 | 40 | 29 Nov 2026 | Naufal | Gemini 4 Neon | Membuat dataset kotor kecil `dirty_sales_id.csv` (#4), `data/README.md`, & tes pengunci | [lihat #40](#entri-40) | CSV 300 baris (`;`, desimal `,`, 5 duplikat, 3 outlier IQR, 4 format tanggal, tipe campur `13` gagal) + `data/README.md` + 2 tes (`234/234` total lulus) | Berhasil | Commit `PROMPT_LOG.md`, push & buka PR `#4` |
+| 41 | 1 Des 2026 | Naufal | Gemini 4 Neon | Generator dataset kotor 50.000 baris (`scripts/generate_dirty_data.py`), dataset publik `titanic.csv`, & tes (#15) | [lihat #41](#entri-41) | Generator deterministik 50k (`~0,43` dtk, di-ignore git), benchmark load+profile+outlier `~1,08` dtk, `titanic.csv` (`891×15`), `data/README.md`, & 5 tes (`239/239` lulus) | Berhasil | Commit `PROMPT_LOG.md`, push `feat/naufal-generator-50k`, buka PR `#15` |
 
 ## Detail
 
@@ -1541,4 +1542,22 @@ Hanya pasangan yang memang tercatat di log. Rencana proyek (bagian 9.3) meminta 
 - **Modifikasi manual:** peninjauan skema 11 kolom dan verifikasi manual angka kekotoran tertanam agar selaras dengan skenario `T02` & `T06–T17`.
 - **Tindak lanjut:** commit `PROMPT_LOG.md`, push `data/naufal-dirty-sales-id`, buka PR `Closes #4` (reviewer: Marshaniswah), lalu lanjut Issue #15 (`scripts/generate_dirty_data.py` + dataset publik kedua).
 - **Commit terkait:** `648e374` data: add small dirty_sales_id.csv sample and documentation
+
+### Entri 41
+- **Tanggal:** 1 Des 2026, 08.35 WIB
+- **Anggota:** Naufal
+- **Alat LLM:** Gemini 4 Neon
+- **Teknik:** Context setting, Constraint prompting, Iterative refinement
+- **Tujuan prompt:** Membuat generator dataset kotor skala besar 50.000 baris (`scripts/generate_dirty_data.py`), menambahkan dataset publik kedua (`data/sample/titanic.csv`), memperbarui `data/README.md`, serta menambahkan pengujian di `tests/test_generate_dirty_data.py` (#15)
+- **Prompt lengkap:**
+  ```
+  alright, GO.
+  then after that, tell me what you've done and how does that relate to the specification @[Spesifikasi Tugas Praktikum Prompt Engineering.pdf]
+  ```
+- **Ringkasan respons:** LLM membangkitkan `scripts/generate_dirty_data.py` (CLI deterministik berbasis `numpy.random.default_rng`, tanpa dependensi tambahan, default 50.000 baris × 11 kolom format `;` dan desimal `,` dalam `0,43` detik), mengunduh `data/sample/titanic.csv` (`891 × 15` dari `mwaskom/seaborn-data`), mengabaikan `data/sample/dirty_sales_50k.csv` di `.gitignore`, melengkapi `data/README.md` dengan hasil benchmark nyata (`~1,08` detik total `load_file` + `profile_columns` + `count_duplicates` + `detect_outliers`), dan menambahkan 5 unit/integration test di `tests/test_generate_dirty_data.py` (`239 passed` pada `pytest -q`).
+- **Hasil:** Berhasil
+- **Analisis error (jika ada):** tidak ada error pada skrip generator maupun test suite.
+- **Modifikasi manual:** pengecekan kesesuaian terhadap kriteria penerimaan AC1 (50.000 baris) & AC3 (minimal 2 dataset berbeda) pada spesifikasi tugas.
+- **Tindak lanjut:** commit `PROMPT_LOG.md`, push `feat/naufal-generator-50k`, buka PR `Closes #15` setelah PR #4 di-merge ke `main`.
+- **Commit terkait:** `f4aa74d` feat(data): add 50k dirty dataset generator and titanic public dataset (#15)
 
