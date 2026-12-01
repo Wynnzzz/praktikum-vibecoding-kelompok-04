@@ -31,6 +31,7 @@ Angka berikut merupakan hasil verifikasi setelah file dibaca dengan `load_file(.
 | `catatan` | `str` | 210 | 70,00% | Proporsi nilai kosong tinggi (70%) | T06 |
 
 - **Jumlah baris duplikat penuh (`count_duplicates`):** tepat **`5`** baris (sesuai **T07** & **T12**).
+- **Catatan variasi `kategori` & reproduksi:** Kolom `kategori` dibangkitkan sebagai variasi kategorikal uji (`Minuman`, `Makanan`, `Snack` dengan spasi/kapital tidak seragam) secara terpisah tanpa validasi semantik lintas-kolom terhadap `produk`. Untuk membangkitkan dataset sintetis sejenis secara deterministik via CLI, gunakan skrip `scripts/generate_dirty_data.py` pada Issue #15.
 
 ---
 
