@@ -13,6 +13,7 @@ langsung terhadap skor kejernihan data:
 from __future__ import annotations
 
 import base64
+import copy
 import html
 import importlib
 import math
@@ -1611,6 +1612,45 @@ def _langkah_dari_saran(item: Any, df: pd.DataFrame) -> Step:
     return Step(action=aksi, column=kolom, params=params)
 
 
+_NOTICE_SARAN_UNDO = (
+    "Langkah terakhir telah dibatalkan. Saran Kora AI dipulihkan — tinjau kembali "
+    "atau minta rekomendasi ulang agar sesuai data terbaru."
+)
+
+
+def _punya_konten_saran(hasil: Any) -> bool:
+    """Mengembalikan True bila dict saran masih memiliki item ``suggestions`` atau ``markdown``."""
+    if not isinstance(hasil, dict):
+        return False
+    if hasil.get("suggestions"):
+        return True
+    md_text = hasil.get("markdown")
+    return isinstance(md_text, str) and bool(md_text.strip())
+
+
+def _pulihkan_saran_setelah_undo(
+    saran_kini: dict[str, Any] | None,
+    stack: list[dict[str, Any] | None],
+) -> dict[str, Any] | None:
+    """Memulihkan/mempertahankan saran Kora AI saat tombol Undo ditekan tanpa memanggil LLM.
+
+    - Jika ``stack`` memiliki snapshot sebelum langkah yang dibatalkan dan berisi saran,
+      snapshot tersebut dipulihkan (termasuk saat saran terakhir sempat mengosongkan kartu).
+    - Jika snapshot kosong tetapi ``saran_kini`` masih berisi saran (mis. pengguna meminta AI
+      setelah menerapkan aksi manual sebelumnya), ``saran_kini`` tetap dipertahankan.
+    """
+    dipulihkan = stack.pop() if stack else None
+    if _punya_konten_saran(dipulihkan):
+        target = copy.deepcopy(dipulihkan)
+    elif _punya_konten_saran(saran_kini):
+        target = copy.deepcopy(saran_kini)
+    else:
+        return None
+    assert isinstance(target, dict)
+    target["notice"] = _NOTICE_SARAN_UNDO
+    return target
+
+
 def _terapkan_saran_ai(idx: int, item: Any, df_current: pd.DataFrame) -> str | None:
     """Menerapkan satu saran lewat ``History`` (masuk log, bisa Undo & diekspor).
 
@@ -1632,6 +1672,9 @@ def _terapkan_saran_ai(idx: int, item: Any, df_current: pd.DataFrame) -> str | N
         st.session_state["history"].last_failed_count,
     )
     hasil_lama = st.session_state.get("ai_suggestion") or {}
+    st.session_state.setdefault("ai_suggestion_stack", []).append(
+        copy.deepcopy(st.session_state.get("ai_suggestion"))
+    )
     sisa = [
         s for i, s in enumerate(hasil_lama.get("suggestions") or [], start=1) if i != idx
     ]
@@ -1874,6 +1917,7 @@ def _init_session_state() -> None:
         "last_info": None,
         "last_warning": None,
         "ai_suggestion": None,
+        "ai_suggestion_stack": [],
     }
     for key, val in defaults.items():
         if key not in st.session_state:
@@ -1891,6 +1935,7 @@ def _reset_dataset_state() -> None:
     st.session_state["last_info"] = None
     st.session_state["last_warning"] = None
     st.session_state["ai_suggestion"] = None
+    st.session_state["ai_suggestion_stack"] = []
 
 
 # =============================================================================
@@ -2006,6 +2051,7 @@ def main() -> None:
             st.session_state["last_info"] = None
             st.session_state["last_warning"] = None
             st.session_state["ai_suggestion"] = None
+            st.session_state["ai_suggestion_stack"] = []
 
     if st.session_state["df_current"] is None:
         _render_welcome_storybook(hero_slot)
@@ -2329,6 +2375,9 @@ def main() -> None:
                 st.session_state["history"].last_failed_count,
             )
 
+            st.session_state.setdefault("ai_suggestion_stack", []).append(
+                copy.deepcopy(st.session_state.get("ai_suggestion"))
+            )
             st.session_state["df_prev"] = df_sebelum
             st.session_state["df_current"] = df_sesudah
             st.session_state["last_info"] = pesan
@@ -2399,7 +2448,10 @@ def main() -> None:
                 st.session_state["df_prev"] = None
                 st.session_state["last_info"] = "Langkah terakhir berhasil dibatalkan."
                 st.session_state["last_warning"] = None
-                st.session_state["ai_suggestion"] = None
+                st.session_state["ai_suggestion"] = _pulihkan_saran_setelah_undo(
+                    st.session_state.get("ai_suggestion"),
+                    st.session_state.setdefault("ai_suggestion_stack", []),
+                )
                 st.rerun()
             except IndexError as err:
                 st.warning(str(err))

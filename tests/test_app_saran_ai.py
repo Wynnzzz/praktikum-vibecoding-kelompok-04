@@ -1,12 +1,16 @@
-"""Tes helper tombol "Terapkan" saran Kora AI di app.py (tanpa menjalankan UI)."""
+"""Tes helper dan perilaku Undo tombol "Terapkan" saran Kora AI di app.py."""
 
 import math
+from pathlib import Path
 
 import numpy as np
 import pandas as pd
 import pytest
+from streamlit.testing.v1 import AppTest
 
 import app
+
+APP_FILE = str(Path(__file__).resolve().parent.parent / "app.py")
 
 
 def test_langkah_handle_outliers_menghitung_batas_iqr():
@@ -72,3 +76,195 @@ def test_minta_rekomendasi_ai_meneruskan_label_model(monkeypatch):
     hasil = app._minta_rekomendasi_ai(laporan, n_rows=1, n_duplicates=0, inf_counts={})
     assert hasil["source"] == "llm"
     assert hasil["model"] == "google / model-uji"
+
+
+def test_pulihkan_saran_setelah_undo_dari_stack_dan_fallback():
+    saran_awal = {
+        "source": "llm",
+        "summary": "2 saran",
+        "model": "google / gemini-3.5-flash-lite",
+        "suggestions": [
+            {"kolom": "(semua)", "aksi": "drop_duplicates", "parameter": {}},
+            {"kolom": "umur", "aksi": "impute", "parameter": {"strategy": "median"}},
+        ],
+        "notice": None,
+    }
+    stack = [saran_awal]
+
+    # Stack berisi snapshot -> pulihkan penuh beserta model & notice pembatalan
+    dipulihkan = app._pulihkan_saran_setelah_undo(None, stack)
+    assert dipulihkan is not None
+    assert len(dipulihkan["suggestions"]) == 2
+    assert dipulihkan["model"] == "google / gemini-3.5-flash-lite"
+    assert dipulihkan["notice"] == app._NOTICE_SARAN_UNDO
+    assert stack == []
+
+    # Stack kosong tetapi saran_kini masih ada -> pertahankan saran_kini
+    dipertahankan = app._pulihkan_saran_setelah_undo(saran_awal, [])
+    assert dipertahankan is not None
+    assert len(dipertahankan["suggestions"]) == 2
+    assert dipertahankan["notice"] == app._NOTICE_SARAN_UNDO
+
+    # Keduanya kosong -> None
+    assert app._pulihkan_saran_setelah_undo(None, [None]) is None
+
+
+def test_apptest_undo_memulihkan_sisa_saran_ai_tanpa_panggil_llm_ulang(monkeypatch):
+    """Regresi Issue #58: 2 saran -> Terapkan saran 1 -> Undo memulihkan kedua saran."""
+    from src import llm_suggest
+
+    panggilan = {"count": 0}
+
+    def _mock_suggest(laporan, **kwargs):
+        panggilan["count"] += 1
+        return {
+            "source": "llm",
+            "summary": "2 saran",
+            "model": "google / model-uji",
+            "suggestions": [
+                {
+                    "kolom": "(semua)",
+                    "aksi": "drop_duplicates",
+                    "parameter": {},
+                    "rekomendasi": "Seluruh kolom",
+                    "alasan": "Ada duplikat.",
+                },
+                {
+                    "kolom": "umur",
+                    "aksi": "impute",
+                    "parameter": {"strategy": "median"},
+                    "rekomendasi": "Strategi: Nilai Tengah (Median)",
+                    "alasan": "Ada nilai kosong.",
+                },
+            ],
+            "notice": None,
+        }
+
+    monkeypatch.setattr(llm_suggest, "suggest_cleaning", _mock_suggest)
+
+    df = pd.DataFrame(
+        {"kota": ["Jakarta", "Jakarta", "Bandung"], "umur": [20.0, 20.0, np.nan]}
+    )
+    at = AppTest.from_file(APP_FILE, default_timeout=30).run()
+    at.session_state["df_original"] = df.copy()
+    at.session_state["df_current"] = df.copy()
+    at.run()
+
+    [b for b in at.button if b.label == "Minta Rekomendasi Pembersihan AI"][0].click().run()
+    assert not at.exception
+    assert panggilan["count"] == 1
+    assert len(at.session_state["ai_suggestion"]["suggestions"]) == 2
+
+    # Terapkan saran 1 (drop_duplicates) -> sisa 1 saran, baris 3 -> 2
+    at.button(key="btn_ai_apply_1").click().run()
+    assert not at.exception
+    assert len(at.session_state["df_current"]) == 2
+    assert len(at.session_state["ai_suggestion"]["suggestions"]) == 1
+
+    # Undo -> baris kembali 3, kedua saran pulih, model terjaga, LLM tidak dipanggil ulang
+    [b for b in at.button if b.label == "Undo Langkah Terakhir"][0].click().run()
+    assert not at.exception
+    assert len(at.session_state["df_current"]) == 3
+    assert panggilan["count"] == 1
+    saran_pulih = at.session_state["ai_suggestion"]
+    assert saran_pulih is not None
+    assert [s["aksi"] for s in saran_pulih["suggestions"]] == [
+        "drop_duplicates",
+        "impute",
+    ]
+    assert saran_pulih["model"] == "google / model-uji"
+    assert saran_pulih["notice"] == app._NOTICE_SARAN_UNDO
+    assert any(app._NOTICE_SARAN_UNDO in i.value for i in at.info)
+
+
+def test_apptest_undo_memulihkan_saran_tunggal_yang_sempat_kosong(monkeypatch):
+    """Regresi Issue #58: 1 saran -> Terapkan (ai_suggestion jadi None) -> Undo pulihkan."""
+    from src import llm_suggest
+
+    def _mock_satu(laporan, **kwargs):
+        return {
+            "source": "llm",
+            "summary": "1 saran",
+            "model": "google / model-uji",
+            "suggestions": [
+                {
+                    "kolom": "(semua)",
+                    "aksi": "drop_duplicates",
+                    "parameter": {},
+                    "rekomendasi": "Seluruh kolom",
+                    "alasan": "Ada duplikat.",
+                }
+            ],
+            "notice": None,
+        }
+
+    monkeypatch.setattr(llm_suggest, "suggest_cleaning", _mock_satu)
+
+    df = pd.DataFrame({"a": [1, 1, 2]})
+    at = AppTest.from_file(APP_FILE, default_timeout=30).run()
+    at.session_state["df_original"] = df.copy()
+    at.session_state["df_current"] = df.copy()
+    at.run()
+
+    [b for b in at.button if b.label == "Minta Rekomendasi Pembersihan AI"][0].click().run()
+    at.button(key="btn_ai_apply_1").click().run()
+    assert not at.exception
+    assert at.session_state["ai_suggestion"] is None
+
+    [b for b in at.button if b.label == "Undo Langkah Terakhir"][0].click().run()
+    assert not at.exception
+    assert len(at.session_state["df_current"]) == 3
+    saran_pulih = at.session_state["ai_suggestion"]
+    assert saran_pulih is not None
+    assert len(saran_pulih["suggestions"]) == 1
+    assert saran_pulih["suggestions"][0]["aksi"] == "drop_duplicates"
+    assert saran_pulih["notice"] == app._NOTICE_SARAN_UNDO
+
+
+def test_apptest_undo_aksi_manual_mempertahankan_saran_ai_terbaru(monkeypatch):
+    """Regresi Issue #58: aksi manual dulu -> minta saran AI -> Undo pertahankan saran AI."""
+    from src import llm_suggest
+
+    def _mock_saran(laporan, **kwargs):
+        return {
+            "source": "llm",
+            "summary": "1 saran",
+            "model": "google / model-uji",
+            "suggestions": [
+                {
+                    "kolom": "umur",
+                    "aksi": "impute",
+                    "parameter": {"strategy": "median"},
+                    "rekomendasi": "Strategi: Nilai Tengah (Median)",
+                    "alasan": "Ada nilai kosong.",
+                }
+            ],
+            "notice": None,
+        }
+
+    monkeypatch.setattr(llm_suggest, "suggest_cleaning", _mock_saran)
+
+    df = pd.DataFrame(
+        {"kota": ["Jakarta", "Jakarta", "Bandung"], "umur": [20.0, 20.0, np.nan]}
+    )
+    at = AppTest.from_file(APP_FILE, default_timeout=30).run()
+    at.session_state["df_original"] = df.copy()
+    at.session_state["df_current"] = df.copy()
+    at.run()
+
+    # Terapkan aksi manual (drop_duplicates) saat ai_suggestion masih None
+    at.selectbox(key="aksi_pilihan").select("drop_duplicates").run()
+    [b for b in at.button if b.label == "Terapkan Aksi"][0].click().run()
+    assert not at.exception
+    assert len(at.session_state["df_current"]) == 2
+
+    # Baru minta saran AI -> lalu Undo aksi manual
+    [b for b in at.button if b.label == "Minta Rekomendasi Pembersihan AI"][0].click().run()
+    assert at.session_state["ai_suggestion"] is not None
+    [b for b in at.button if b.label == "Undo Langkah Terakhir"][0].click().run()
+    assert not at.exception
+    assert len(at.session_state["df_current"]) == 3
+    saran_kini = at.session_state["ai_suggestion"]
+    assert saran_kini is not None
+    assert len(saran_kini["suggestions"]) == 1
+    assert saran_kini["notice"] == app._NOTICE_SARAN_UNDO
