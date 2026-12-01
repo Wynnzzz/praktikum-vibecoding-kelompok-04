@@ -76,6 +76,7 @@ Hanya pasangan yang memang tercatat di log. Rencana proyek (bagian 9.3) meminta 
 | 43 | 1 Des 2026 | Berwyn | Claude (Opus 5.5) | Memperbaiki saran Kora AI yang tidak tepat (`standardize_text` tak muncul, `impute(mode)` pada tanggal/nama, `cap` pada outlier >10%) | [lihat #43](#entri-43) | 5 metrik teks baru di `build_summary`, aturan domain di `SYSTEM_PROMPT`, penjagaan kode `_terapkan_aturan_domain` + logging, 21 tes baru; `255` pytest lulus | Berhasil | PR ke `main` dari `fix/berwyn-llm-domain-rules` |
 | 44 | 1 Des 2026 | Berwyn | Claude (Opus 5.5) | Menindaklanjuti PR #63 (saran UX Naufal, nomor entri) & 2 temuan uji silang `handle_outliers` dari PR #62 | [lihat #44](#entri-44) | Caption "bertahap" & label model di UI, `model_aktif()`, `handle_outliers` menolak kolom boolean & batas `NaN`, Entri 42 → 43; 17 tes baru, `277` pytest & `AppTest` lulus | Berhasil | Push ke `fix/berwyn-llm-domain-rules` (PR #63) |
 | 45 | 1 Des 2026 | Marshaniswah | Gemini 4 Neon | Memperbaiki bug Undo menghapus sisa saran Kora AI di `app.py` (#58) | [lihat #45](#entri-45) | Menambahkan `ai_suggestion_stack` (snapshot deep copy per langkah) + helper `_pulihkan_saran_setelah_undo` (jaga field `model`, perbarui `notice`, tanpa panggil LLM ulang) + 4 tes unit/`AppTest` regresi (`295/295` pytest lulus) | Berhasil | Push `fix/marsha-undo-keep-ai`, buka PR `Closes #58` (reviewer: Naufal & Berwyn) |
+| 46 | 1 Des 2026 | Naufal | Gemini 4 Carbon / Neon | Merencanakan & menjalankan verifikasi otomatis `T01–T24`, menyusun `TESTING.md` + `scripts/run_qa_t01_t24.py`, dan melengkapi `README.md` (#18) | [lihat #46](#entri-46) | Skrip `scripts/run_qa_t01_t24.py` (`24/24` lulus, `50k` `17,54` dtk, `0` secret), `TESTING.md` (`295` pytest + `T01–T24` + `B01–B06`), update seksi *Pengujian* & *Dataset* `README.md`, plus cek manual browser | Berhasil | Commit `PROMPT_LOG.md` & update manual browser, push `docs/naufal-testing`, buka PR `Closes #18` |
 
 ## Detail
 
@@ -1766,3 +1767,28 @@ Hanya pasangan yang memang tercatat di log. Rencana proyek (bagian 9.3) meminta 
 - **Modifikasi manual:** tidak ada
 - **Tindak lanjut:** commit `PROMPT_LOG.md`, push branch `fix/marsha-undo-keep-ai`, dan buka PR ke `main` dengan `Closes #58` (reviewer: Naufal & Berwyn).
 - **Commit terkait:** `0be2121` fix: preserve and restore Kora AI suggestions on Undo (#58)
+
+### Entri 46
+- **Tanggal:** 1 Des 2026, 14.17 WIB
+- **Anggota:** Naufal
+- **Alat LLM:** Gemini 4 Carbon (perencanaan), Gemini 4 Neon (implementasi)
+- **Teknik:** Chain of thought (langkah demi langkah), Iterative refinement
+- **Tujuan prompt:** Merencanakan pengujian menyeluruh Issue #18, membuat skrip verifikasi otomatis `T01–T24` (`scripts/run_qa_t01_t24.py`), menyusun `TESTING.md` (termasuk log bug `B01–B06`), dan melengkapi seksi *Pengujian* & *Dataset* di `README.md`
+- **Prompt lengkap:**
+  ```
+  Mulai planning what to do
+
+  (dilanjutkan:)
+  buat kode untuk testing otomatisnya.
+  kemudian beri arahan untuk menjalankan testing otomatis dan manual.
+  akan aku jalankan sendiri script testing otomatisnya kemudian aku cek sendiri testing manualnya
+
+  (dilanjutkan setelah perbaikan KeyError & uji berhasil:)
+  terus taruh kodenya di repo ini ya.
+  ```
+- **Ringkasan respons:** LLM menyusun rencana verifikasi `T01–T24`, lalu membuat skrip verifikasi otomatis (`AppTest` pada `app.py`, benchmark `50.000` baris `T18`, alur `titanic.csv` `T20`, eksekusi ulang skrip pandas `T22`, serta scan rahasia `git log -p --all` `T23`) dan memindahkannya ke `scripts/run_qa_t01_t24.py` menggunakan `tempfile`. Setelah Naufal menjalankan skrip otomatis (`24/24` lulus; `295 passed` di `pytest`) dan tes manual browser (`T04`, `T05`, `T17`, `T18`, `T20`, `T22`), LLM menyusun `TESTING.md` lengkap (ringkasan 12 file tes, tabel `T01–T24`, benchmark AC1/AC3, dan Log Bug `B01–B06`) serta memperbarui seksi `## Pengujian` & `## Dataset` di `README.md`.
+- **Hasil:** Berhasil sebagian pada eksekusi pertama skrip otomatis, lalu **Berhasil** penuh setelah perbaikan 1 baris key session state (`24/24` skenario `T01–T24` & `295/295` `pytest` lulus).
+- **Analisis error (jika ada):** Eksekusi pertama skrip uji gagal di `T16` dengan `KeyError: 'st.session_state has no key "last_before_df"'` karena nama key aktual di `app.py:2381` adalah `"df_prev"`. Setelah disesuaikan menjadi `"df_prev"`, seluruh 24 skenario langsung lulus.
+- **Modifikasi manual:** Naufal menjalankan sendiri skrip uji otomatis, `pytest -q`, dan seluruh 5 skenario uji manual fisik di browser (`http://localhost:8501`).
+- **Tindak lanjut:** commit `PROMPT_LOG.md` & catatan hasil uji manual di `TESTING.md`, push `docs/naufal-testing`, buka PR `Closes #18` (reviewer: Berwyn & Marshaniswah), lalu lanjut Issue `#23` (`docs/screenshots/`).
+- **Commit terkait:** `0af55d2` docs(testing): add TESTING.md (T01-T24, bug log), QA script, and update README (#18)

@@ -80,9 +80,14 @@ python scripts/run_qa_t01_t24.py
 | **T23** | Keamanan | Tidak ada rahasia | `git log -p --all`, `git ls-files`, `.gitignore`, `.env.example` | Tidak ada key/token di riwayat | **`0`** secret/token di seluruh riwayat commit; `.env` tidak ter-track & tercantum di `.gitignore`; `.env.example` bersih | **Lulus** | Naufal |
 | **T24** | README | Kesiapan setup README | `requirements.txt` (`7` paket) & start `app.py` di `.venv` | Aplikasi jalan hanya dengan langkah di README | Seluruh `7` paket `requirements.txt` terpasang; `app.py` start bersih tanpa error | **Lulus** | Naufal |
 
-### Uji Manual Tambahan — Fitur Opsional Kora AI (`#25`)
-Diujikan langsung oleh Naufal di browser (`http://localhost:8501`) menggunakan API key asli (`models/gemini-3.5-flash-lite`) pada `data/sample/dirty_sales_id.csv`:
-- **Hasil:** Saran mengikuti aturan domain (`drop_duplicates`, `standardize_text` pada `nama_pelanggan`/`kota`/`produk`/`kategori`, `convert_type` `tanggal → datetime` & angka Indonesia → `float`, serta `impute(drop)` untuk `tanggal`/`nama_pelanggan` — tidak ada lagi `impute(mode)` pada tanggal/identitas maupun `cap` pada `harga_satuan`). Caption cara pakai bertahap dan label model aktif tampil rapi, serta klik **Undo** kini melestarikan saran AI (PR #64).
+### Uji Manual Fisik di Browser (`http://localhost:8501`)
+Dilakukan langsung oleh Naufal di browser (1 Desember 2026) untuk memverifikasi interaksi fisik `st.file_uploader`, `st.download_button`, dan integrasi live API key:
+- **Error handling file (`T05`):**
+  - `sample_empty_0byte.csv` (`0 B`) → menampilkan kartu Kora kaget (`"Ups! Kora kaget saat membaca file — File 'sample_empty_0byte.csv' kosong (0 byte)."`), aplikasi tetap stabil tanpa *traceback*.
+  - `sample_invalid.txt` (`27 B`) → ditolak langsung oleh filter unggah (`"Error: text/plain files are not allowed."`).
+- **Excel multi-sheet (`T04`):** `sample_multi_sheet.xlsx` (`5,3 KB`) menampilkan banner info `"File Excel memiliki 2 sheet (Penjualan, Catatan); yang dibaca: 'Penjualan'."` beserta pratinjau `3 × 3` (`0` duplikat).
+- **Unduh fisik & responsivitas (`T17`, `T18`, `T20`, `T22`):** `dirty_sales_id.csv` (unduh CSV & `.py`, tabel Sebelum vs Sesudah), `dirty_sales_50k.csv` (`4,71 MB`, responsif di browser tanpa *hang*), dan `titanic.csv` (`891 × 15`) seluruhnya lulus.
+- **Fitur Opsional Kora AI (`#25`):** Diuji dengan API key asli (`models/gemini-3.5-flash-lite`) pada `data/sample/dirty_sales_id.csv` — saran mengikuti aturan domain (`drop_duplicates`, `standardize_text` pada `nama_pelanggan`/`kota`/`produk`/`kategori`, `convert_type` `tanggal → datetime` & angka Indonesia → `float`, serta `impute(drop)` untuk `tanggal`/`nama_pelanggan`), caption bertahap & label model aktif tampil rapi, dan klik **Undo** melestarikan saran AI (PR #64).
 
 ---
 
