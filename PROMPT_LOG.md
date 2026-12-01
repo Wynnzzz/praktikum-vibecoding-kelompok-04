@@ -1641,4 +1641,4 @@ Hanya pasangan yang memang tercatat di log. Rencana proyek (bagian 9.3) meminta 
   - Batasan "tanpa isi baris mentah" tetap terjaga: tes payload memeriksa 15 nilai sel tidak muncul di JSON.
 - **Modifikasi manual:** tidak ada
 - **Tindak lanjut:** commit ke `fix/berwyn-llm-domain-rules`, buka PR ke `main`, uji ulang tombol "Minta Rekomendasi Pembersihan AI" dengan API key. Catatan: `case_inconsistent` juga true pada `total_bayar` (berisi teks seperti `abc` dan `Rp 50.000`), dan kata `nama` ikut menandai kolom seperti `nama_produk`.
-- **Commit terkait:** _(isi setelah commit)_
+- **Commit terkait:** `dca6d59` fix: domain rules for AI cleaning suggestions (text metrics, prompt rules, code guard)
