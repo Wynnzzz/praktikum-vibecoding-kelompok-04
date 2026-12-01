@@ -1,16 +1,16 @@
 # Prompt Log — Kelompok 04
 
 ## Teknik yang Diterapkan
-Disusun hanya dari kolom **Teknik** dan isi setiap entri di bawah (Entri 1–48). Satu entri bisa memakai lebih dari satu teknik.
+Disusun hanya dari kolom **Teknik** dan isi setiap entri di bawah (Entri 1–49). Satu entri bisa memakai lebih dari satu teknik.
 
 | Teknik | Nomor entri | Contoh singkat penggunaannya |
 |---|---|---|
-| Role prompting | 1, 3, 10, 11, 13, 14, 15, 16, 17, 19, 24, 27, 30, 32, 35, 36, 42, 43, 45, 47 | Entri 1: "Kamu adalah senior Python developer yang ahli pandas dan menulis kode yang mudah diuji."; Entri 42: "now you're a planner" |
-| Context setting | 1, 2, 3, 6, 7, 9, 10, 11, 12, 13, 14, 15, 16, 17, 19, 21, 22, 23, 24, 25, 28, 30, 31, 32, 33, 35, 36, 40, 41, 43, 45, 47, 48 | Entri 22: implementasi `detect_outliers` "sesuai hasil audit Entri 21"; Entri 28 melanjutkan tabel temuan Entri 27 |
-| Constraint prompting | 1, 2, 3, 7, 9, 10, 11, 12, 13, 14, 15, 18, 20, 22, 25, 27, 28, 29, 30, 32, 33, 35, 36, 39, 43, 45, 47, 48 | Entri 27: "JANGAN menulis ulang kodenya"; Entri 29: hanya pandas dan openpyxl; Entri 39: "TANPA menambah fakta yang tidak ada di log"; Entri 43: JANGAN mengubah signature fungsi publik |
-| Output formatting | 1, 2, 3, 10, 11, 13, 14, 15, 27, 29, 30, 32, 35, 36, 39, 43, 45, 47 | Entri 2: "Format jawaban: HANYA fungsi baru dan tes pytest baru untuk ditambahkan"; Entri 27: jawaban berupa tabel No / Fungsi / Masalah / Tingkat / Saran perbaikan |
+| Role prompting | 1, 3, 10, 11, 13, 14, 15, 16, 17, 19, 24, 27, 30, 32, 35, 36, 42, 43, 45, 47, 49 | Entri 1: "Kamu adalah senior Python developer yang ahli pandas dan menulis kode yang mudah diuji."; Entri 42: "now you're a planner" |
+| Context setting | 1, 2, 3, 6, 7, 9, 10, 11, 12, 13, 14, 15, 16, 17, 19, 21, 22, 23, 24, 25, 28, 30, 31, 32, 33, 35, 36, 40, 41, 43, 45, 47, 48, 49 | Entri 22: implementasi `detect_outliers` "sesuai hasil audit Entri 21"; Entri 28 melanjutkan tabel temuan Entri 27 |
+| Constraint prompting | 1, 2, 3, 7, 9, 10, 11, 12, 13, 14, 15, 18, 20, 22, 25, 27, 28, 29, 30, 32, 33, 35, 36, 39, 43, 45, 47, 48, 49 | Entri 27: "JANGAN menulis ulang kodenya"; Entri 29: hanya pandas dan openpyxl; Entri 39: "TANPA menambah fakta yang tidak ada di log"; Entri 43: JANGAN mengubah signature fungsi publik |
+| Output formatting | 1, 2, 3, 10, 11, 13, 14, 15, 27, 29, 30, 32, 35, 36, 39, 43, 45, 47, 49 | Entri 2: "Format jawaban: HANYA fungsi baru dan tes pytest baru untuk ditambahkan"; Entri 27: jawaban berupa tabel No / Fungsi / Masalah / Tingkat / Saran perbaikan |
 | Few-shot | 6, 9, 10, 12, 13, 15, 30, 31, 32, 34, 45 | Entri 9: "Contoh yang HARUS dipenuhi" untuk `standardize_text`; Entri 6: menyertakan contoh input gagal dari review PR #35; Entri 45: "CONTOH PERILAKU YANG DIHARAPKAN (FEW-SHOT)" untuk Undo saran Kora AI |
-| Chain of thought | 7, 18, 19, 21, 24, 26, 40, 42, 46, 47 | Entri 7: "Sebelum menulis kode, sebutkan dulu dalam poin singkat" perlakuan NaN, `lower > upper`, dan tes; Entri 19/21/24: audit rencana sebelum menulis kode; Entri 40: "buat steps dan plannya"; Entri 42: "planning dulu mau dan perlu ngapain aja"; Entri 46: "Mulai planning what to do" sebelum menulis kode |
+| Chain of thought | 7, 18, 19, 21, 24, 26, 40, 42, 46, 47, 49 | Entri 7: "Sebelum menulis kode, sebutkan dulu dalam poin singkat" perlakuan NaN, `lower > upper`, dan tes; Entri 19/21/24: audit rencana sebelum menulis kode; Entri 40: "buat steps dan plannya"; Entri 42: "planning dulu mau dan perlu ngapain aja"; Entri 46: "Mulai planning what to do" sebelum menulis kode |
 | Self-review | 11, 18, 20, 21, 23, 26, 27, 35 | Entri 27: LLM meninjau `src/cleaner.py` dan menemukan 13 masalah (1 tinggi, 4 sedang, 8 rendah); Entri 11: meninjau `app.py` hasil Entri 4 dan menemukan 5 celah |
 | Iterative refinement | 6, 13, 14, 20, 22, 25, 26, 31, 33, 34, 37, 38, 43, 44, 46, 48 | Entri 6, 13, 14, 31, 38: memperbaiki temuan review PR; Entri 33: beberapa iterasi tampilan UI; Entri 43: iterasi 2 menambah aturan `kolom_identitas` setelah LLM menunjukkan celah |
 | Multimodal (screenshot, PDF, render slide) | 33, 48 | Entri 33: "Iterasi 3 — Umpan balik multimodal (melampirkan screenshot halaman awal)"; Entri 48: referensi PDF 25 halaman dan inspeksi render slide PNG |

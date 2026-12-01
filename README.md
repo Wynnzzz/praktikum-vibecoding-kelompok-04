@@ -5,7 +5,7 @@ Aplikasi berbasis **Python + Streamlit** bersama maskot laut **Kora** yang memba
 Proyek ini dikerjakan untuk **Praktikum Vibe Coding dan Prompt Engineering** (Topik 3: Asisten Pembersihan Data).
 
 > **Aplikasi Live (Streamlit Community Cloud):** https://kora-data-cleaner.streamlit.app  
-> **Status Rilis:** Final — seluruh fitur wajib (**F1–F6**), fitur opsional (**Undo**, **Ekspor Skrip Pandas**, **Saran Kora AI**, **Deployment Cloud**), serta kriteria penerimaan (**AC1–AC3**) terpenuhi dan terverifikasi (`298 passed` di `pytest`, `24/24` skenario `T01–T24` lulus, `0` secret di riwayat git).
+> **Status Rilis:** Final — seluruh fitur wajib (**F1–F6**), fitur opsional (**Undo**, **Ekspor Skrip Pandas**, **Saran Kora AI**, **Deployment Cloud**), serta kriteria penerimaan (**AC1–AC3**) terpenuhi dan terverifikasi (`328 passed` di `pytest`, `24/24` skenario `T01–T24` lulus, `0` secret di riwayat git).
 
 ## Anggota dan Peran
 
@@ -26,11 +26,12 @@ Proyek ini dikerjakan untuk **Praktikum Vibe Coding dan Prompt Engineering** (To
   2. Hapus baris duplikat (seluruh kolom atau subset kolom).
   3. Tangani outlier (`cap` ke batas bawah/atas atau `remove` baris).
   4. Standarisasi teks (huruf kecil, hapus spasi tepi & spasi ganda).
-  5. Konversi tipe data (`int`, `float`, `datetime`, `str`) disertai pelaporan jumlah nilai yang gagal dikonversi.
+  5. Konversi tipe data (`int`, `float`, `datetime`, `str`) disertai pelaporan jumlah nilai yang gagal dikonversi. Konversi ke `datetime` membaca setiap nilai sesuai formatnya (`src/date_formats.py`), sehingga `2026-08-06` tetap 6 Agustus dan nama bulan Indonesia (`7 Mei 2026`, `12 Okt 2026`) ikut terbaca.
 - **F5 — Pratinjau Sebelum–Sesudah & Log Langkah (`src/history.py`):** Pratinjau berdampingan setiap aksi serta catatan riwayat langkah berurutan dengan label ramah pengguna.
 - **F6 — Unduh Data Bersih & Integritas Data Asli:** Ekspor hasil akhir ke CSV; `df_original` bersifat *immutable* dan tidak pernah ikut berubah.
 
 ### Fitur Nilai Tambah (Opsional)
+- **Deteksi Format Tanggal Tidak Seragam (`src/date_formats.py`, `#24`):** Laporan kualitas menampilkan kolom tanggal yang mencampur beberapa format (`YYYY-MM-DD`, `YYYY/MM/DD`, `DD/MM/YYYY`, `DD-MM-YYYY`, `DD.MM.YYYY`, `D Bulan YYYY`) beserta jumlah, persentase, dan contoh per format, lalu menyeragamkannya lewat aksi **Konversi Tipe Data → Tanggal & Waktu**.
 - **Undo + Pelestarian Saran AI (`src/history.py`, `app.py`):** Membatalkan langkah terakhir sekaligus memulihkan daftar saran Kora AI sebelumnya tanpa memanggil ulang API LLM (`#58`).
 - **Ekspor Skrip Pandas Reproduksibel (`src/history.py`):** Menghasilkan berkas `.py` yang memanggil fungsi `src.cleaner` asli sehingga keluaran CSV 100% identik saat dijalankan ulang.
 - **Saran Pembersihan Kora AI (`src/llm_suggest.py`):** Mengirim **hanya ringkasan statistik agregat** (0 data mentah) ke Google AI Studio atau OpenRouter, dilengkapi penjagaan aturan domain, tombol **Terapkan** per saran, dan *fallback* rekomendasi lokal otomatis bila API key belum diatur atau layanan tidak tersedia.
@@ -96,7 +97,7 @@ Aplikasi akan terbuka otomatis di browser (bawaan `http://localhost:8501`), atau
 
 Pengujian dilakukan dalam dua lapis dan terdokumentasi lengkap (termasuk tabel skenario `T01–T24`, benchmark 50.000 baris, dan log bug `B01–B06`) di [`TESTING.md`](TESTING.md):
 
-1. **Unit test & uji silang antarmodul (`pytest` — `298 passed`):**
+1. **Unit test & uji silang antarmodul (`pytest` — `328 passed`):**
    ```bash
    python -m pytest -q
    ```
