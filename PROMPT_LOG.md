@@ -1547,10 +1547,16 @@ Hanya pasangan yang memang tercatat di log. Rencana proyek (bagian 9.3) meminta 
 - **Tanggal:** 1 Des 2026, 08.35 WIB
 - **Anggota:** Naufal
 - **Alat LLM:** Gemini 4 Neon
-- **Teknik:** Context setting, Constraint prompting, Iterative refinement
-- **Tujuan prompt:** Membuat generator dataset kotor skala besar 50.000 baris (`scripts/generate_dirty_data.py`), menambahkan dataset publik kedua (`data/sample/titanic.csv`), memperbarui `data/README.md`, serta menambahkan pengujian di `tests/test_generate_dirty_data.py` (#15)
+- **Teknik:** Context setting
+- **Tujuan prompt:** Memastikan kesesuaian pilihan dataset & generator 50.000 baris terhadap spesifikasi tugas Topik 3, lalu membuat `scripts/generate_dirty_data.py`, mengunduh `data/sample/titanic.csv`, memperbarui `data/README.md`, serta menambahkan pengujian di `tests/test_generate_dirty_data.py` (#15)
 - **Prompt lengkap:**
   ```
+  perlu aku supply beberapa data dulu gk?
+  btw data titanic gk kurang banyak kah?
+  coba crosscheck di spesifikasi tubesnya @[Spesifikasi Tugas Praktikum Prompt Engineering.pdf]
+  timku kebagian task 3 ya
+
+  (dilanjutkan:)
   alright, GO.
   then after that, tell me what you've done and how does that relate to the specification @[Spesifikasi Tugas Praktikum Prompt Engineering.pdf]
   ```

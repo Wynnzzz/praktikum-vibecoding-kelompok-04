@@ -7,7 +7,7 @@ Dokumen ini mencatat sumber, lisensi, format, serta rincian "kekotoran" setiap d
 ## 1. `data/sample/dirty_sales_id.csv` (Dataset Kotor Buatan Kelompok)
 
 - **Jenis:** Dataset sintetis buatan kelompok sendiri (Kelompok 04 — Naufal) untuk memenuhi **AC3** dan skenario demo/pengujian **T02, T06–T17**.
-- **Lisensi / Sumber:** Buatan sendiri (data transaksi fiktif bergaya Indonesia, seed `4`).
+- **Lisensi / Sumber:** Buatan sendiri (data transaksi fiktif bergaya Indonesia; file sampel tetap ini dibuat terpisah dan tidak identik dengan keluaran `scripts/generate_dirty_data.py --rows 300`).
 - **Ukuran:** `300` baris (`295` unik + `5` baris duplikat persis) × `11` kolom.
 - **Format File:** CSV, pemisah kolom `;` (titik koma), pemisah desimal `,` (koma) dengan pemisah ribuan `.` (titik) pada sebagian angka, encoding `UTF-8`.
 - **Cara Memuat di Aplikasi:** Unggah file di UI lalu pilih **Pemisah desimal = `,`** pada sidebar (delimiter & encoding boleh dibiarkan `Otomatis`).
@@ -57,7 +57,7 @@ python scripts/generate_dirty_data.py --rows 50000 --seed 42 --out data/sample/d
 
 Hasil verifikasi setelah dibaca dengan `load_file(..., sep=None, decimal=",")`:
 
-- **Waktu proses (benchmark lokal):** `load_file` `~0,96` dtk, `profile_columns` `~0,06` dtk, `count_duplicates` `~0,06` dtk, `detect_outliers` (3 kolom numerik) `~0,01` dtk — total **`~1,08` detik**.
+- **Waktu proses fungsi `src/` (benchmark lokal):** `load_file` `~0,96` dtk, `profile_columns` `~0,06` dtk, `count_duplicates` `~0,06` dtk, `detect_outliers` (3 kolom numerik) `~0,01` dtk — total **`~1,08` detik** *(benchmark unggah & eksekusi di UI Streamlit dicatat terpisah pada `TESTING.md` untuk skenario T18)*.
 - **Jumlah baris duplikat penuh (`count_duplicates`):** tepat **`500`** baris (`1,00%`).
 - **Outlier IQR (`k=1,5`):** `jumlah` = **`50`** outlier (batas `-10,0..30,0`), `harga_satuan` = `0`, `diskon_persen` = `0`.
 - **Konversi tipe (`convert_type`):** `total_bayar -> float` melaporkan tepat **`1.000`** nilai gagal (`2,00%`); `tanggal -> datetime` **`0`** gagal.
@@ -69,7 +69,7 @@ Hasil verifikasi setelah dibaca dengan `load_file(..., sep=None, decimal=",")`:
 
 - **Jenis:** Dataset publik nyata (penumpang kapal RMS Titanic) sebagai dataset kedua yang berbeda domain dan strukturnya dari `dirty_sales_id.csv` untuk memenuhi **AC3** (*minimal 2 dataset berbeda dengan sumber disebutkan*).
 - **Sumber:** Repositori publik `mwaskom/seaborn-data` — https://github.com/mwaskom/seaborn-data/blob/master/titanic.csv (diunduh dari `https://raw.githubusercontent.com/mwaskom/seaborn-data/master/titanic.csv`).
-- **Lisensi:** BSD-3-Clause (distribusi `seaborn-data`, bersumber dari catatan publik historis Titanic).
+- **Lisensi:** Tidak dinyatakan di `mwaskom/seaborn-data` (`license: null`). Data berasal dari kompetisi Titanic di Kaggle (https://www.kaggle.com/c/titanic/data) dan dipakai untuk keperluan pendidikan/pengujian.
 - **Ukuran:** `891` baris × `15` kolom (`55,7 KB`).
 - **Format File:** CSV standar internasional, pemisah kolom `,` (koma), pemisah desimal `.` (titik), encoding `UTF-8`.
 - **Cara Memuat di Aplikasi:** Unggah langsung dengan pengaturan bawaan (**Pemisah desimal = `.`**, delimiter & encoding `Otomatis`).
