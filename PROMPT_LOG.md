@@ -79,6 +79,7 @@ Hanya pasangan yang memang tercatat di log. Rencana proyek (bagian 9.3) meminta 
 | 46 | 1 Des 2026 | Naufal | Gemini 4 Carbon / Neon | Merencanakan & menjalankan verifikasi otomatis `T01–T24`, menyusun `TESTING.md` + `scripts/run_qa_t01_t24.py`, dan melengkapi `README.md` (#18) | [lihat #46](#entri-46) | Skrip `scripts/run_qa_t01_t24.py` (`24/24` lulus, `50k` `17,54` dtk, `0` secret), `TESTING.md` (`295` pytest + `T01–T24` + `B01–B06`), update seksi *Pengujian* & *Dataset* `README.md`, plus cek manual browser | Berhasil | Commit `PROMPT_LOG.md` & update manual browser, push `docs/naufal-testing`, buka PR `Closes #18` |
 | 47 | 1 Des 2026 | Marshaniswah | Gemini 4 Neon | Audit kesiapan deploy Linux (Streamlit Community Cloud), jembatan aman `st.secrets` → `os.environ` di `app.py`, & panduan deployment (#26) | [lihat #47](#entri-47) | Audit path/aset/dependensi/`.gitignore` lolos; menambahkan `_sinkronkan_secrets_llm()` di `app.py` (whitelist 3 kunci LLM, dukung top-level & `[llm]`, aman tanpa `secrets.toml`) + 3 unit test (`298/298` pytest lulus) & panduan klik-demi-klik | Berhasil | Push `feat/marsha-deploy-cloud`, buka PR (`Part of #26`), lalu deploy & smoke test URL live di Streamlit Community Cloud |
 | 48 | 1 Des 2026 | Marshaniswah | Gemini 4 Neon | Redesign editorial 12 slide presentasi (`docs/presentasi.pptx` & `.pdf`) berbasis referensi PDF, penyederhanaan poin keynote ±10 menit, & naskah (#22) | [lihat #48](#entri-48) | 12 slide editable beridentitas warna Kora + tipografi condensed (`Bahnschrift SemiBold Condensed` & `Segoe UI`), tata letak editorial variatif, Slide 6 khusus `LIVE DEMO`, data final `TESTING.md` (`298` pytest, `24/24`, `17,54s`), ekspor `presentasi.pdf`, & `naskah_presentasi.md` | Berhasil | Commit `PROMPT_LOG.md`, push `docs/marsha-presentasi`, buka PR `Closes #22` (reviewer: Berwyn & Naufal) |
+| 49 | 1 Des 2026 | Marshaniswah | Gemini 4 Neon | Finalisasi `README.md` (fitur, screenshot, alat LLM, live URL, dokumen proyek) & uji `git clone` bersih di folder temporer (#21) | [lihat #49](#entri-49) | Seluruh seksi `README.md` final tanpa placeholder (`18/18` tautan & gambar internal valid); uji clone bersih (`venv` baru → `pip install -r requirements.txt` → `298 passed` `10,52s` → `app.py` start `0` error) | Berhasil | Commit `PROMPT_LOG.md`, push `docs/marsha-readme-final`, buka PR `Closes #21` (reviewer: Naufal & Berwyn) |
 
 ## Detail
 
@@ -1863,3 +1864,57 @@ Hanya pasangan yang memang tercatat di log. Rencana proyek (bagian 9.3) meminta 
 - **Modifikasi manual:** Marshaniswah meninjau langsung hasil slide di PowerPoint, memberikan arahan penyederhanaan teks ±10 menit, dan meminta Slide 6 dijadikan slide transisi khusus demo.
 - **Tindak lanjut:** commit `PROMPT_LOG.md`, push branch `docs/marsha-presentasi`, dan buka PR ke `main` dengan `Closes #22` (reviewer: Berwyn & Naufal).
 - **Commit terkait:** `51cf83b` docs(slides): add 12-slide editorial presentation (pptx/pdf) and speaker script (#22)
+
+### Entri 49
+- **Tanggal:** 1 Des 2026, 20.00 WIB
+- **Anggota:** Marshaniswah
+- **Alat LLM:** Gemini 4 Neon
+- **Teknik:** Role prompting, Context setting, Chain of thought (langkah demi langkah), Constraint prompting, Output formatting
+- **Tujuan prompt:** Menyelesaikan Issue #21 — memfinalisasi `README.md` (status rilis, tautan live Streamlit Cloud, fitur F1–F6 & opsional, galeri tangkapan layar `#23`, alat LLM faktual sesuai `PROMPT_LOG.md`, dan tautan dokumen proyek) serta menjalankan uji `git clone` bersih dari nol
+- **Prompt lengkap:**
+  ```
+  Kamu adalah technical writer dan Python QA engineer yang teliti pada akurasi dokumentasi, keamanan rahasia, dan reproduksibilitas instalasi dari nol.
+
+  KONTEKS
+  Repositori praktikum-vibecoding-kelompok-04 (Topik 3: Asisten Pembersihan Data — Kelompok 04) sudah menyelesaikan seluruh pengembangan dan dokumentasi pendukung:
+  - Seluruh fitur wajib F1–F6 + fitur opsional (Undo + pelestarian saran AI #58, Ekspor Skrip Pandas, Saran Kora AI #25, visualisasi Kora SVG, & dukungan st.secrets #26).
+  - Laporan pengujian `TESTING.md` (#18, PR #65): `298` pytest lulus, `24/24` skenario `T01–T24`, benchmark 50.000 baris (`17,54s` AppTest), `6/6` bug diperbaiki, `0` secret di `git log`.
+  - 13 tangkapan layar asli di `docs/screenshots/` beserta indeksnya `docs/screenshots/README.md` (#23, PR #67).
+  - Aplikasi live di Streamlit Community Cloud: `https://kora-data-cleaner.streamlit.app` (#26).
+  - Slide presentasi (`docs/presentasi.pdf`, `docs/presentasi.pptx`) & naskah (`docs/naskah_presentasi.md`) pada PR #68 (#22).
+
+  Saat ini `README.md` di `main` masih memiliki banner usang `Status: Milestone M2`, placeholder `## Fitur`, dan placeholder `## Alat LLM yang Digunakan`, serta belum mencantumkan tautan live app maupun galeri screenshot.
+
+  TUGAS (ISSUE #21 — README FINAL & UJI CLONE BERSIH)
+  Pada branch baru `docs/marsha-readme-final` dari `main` terbaru:
+  1. Perbarui `README.md` secara menyeluruh tanpa merusak atau menghapus rincian valid di `## Pengujian` dan `## Dataset` (hanya perbarui angka pytest dari `295` → `298` agar akurat dengan `main`):
+     - Ganti banner usang M2 menjadi ringkasan status rilis final lengkap dengan tautan langsung **Live App (`https://kora-data-cleaner.streamlit.app`)**.
+     - Perbarui tabel `## Anggota dan Peran` agar sesuai kontribusi final (`src/llm_suggest.py`, `PROMPT_LOG.md`, `TESTING.md`, `docs/screenshots/`, `docs/presentasi.pdf`, deployment).
+     - Lengkapi `## Fitur` mencakup seluruh fitur wajib **F1–F6** serta fitur opsional yang benar-benar ada (Undo + pulihkan saran AI, Ekspor Skrip Pandas, Saran Kora AI dengan fallback lokal, tema visual Kora SVG).
+     - Periksa `## Instalasi (Setup Guide)` & `## Cara Menjalankan`: pastikan akurat terhadap `requirements.txt` & `.env.example`, tambahkan catatan `LLM_MODEL=gemini-3.5-flash-lite` bila model bawaan tidak tersedia untuk akun baru Google AI Studio, dan tekankan `.env` tidak boleh di-commit.
+     - Tambahkan seksi `## Tangkapan Layar` yang menampilkan 3–4 screenshot utama pilihan dari `docs/screenshots/` (`01_unggah_pratinjau.jpeg`, `02_laporan_kualitas_outlier_2.jpeg`, `03_saran_kora_ai.jpeg`, `05_bandingkan_summary.jpeg`) beserta tautan ke indeks lengkap `docs/screenshots/README.md`.
+     - Lengkapi `## Alat LLM yang Digunakan` secara faktual berdasarkan catatan nyata di `PROMPT_LOG.md` dan `src/llm_suggest.py` (sebutkan alat/model dan perannya masing-masing).
+     - Lengkapi `## Dokumen Proyek` dengan tautan markdown klik ke `SPEC.md`, `PROMPT_LOG.md`, `TESTING.md`, `data/README.md`, `docs/screenshots/README.md`, dan `docs/presentasi.pdf` (jika sudah di-merge; cek keberadaan file di repo sebelum menautkan).
+  2. Lakukan **uji clone bersih (clean setup verification)** di direktori temporer di luar repositori (`%TEMP%`):
+     - `git clone` dari repositori ke folder bersih baru.
+     - Buat virtual environment baru (`python -m venv .venv`) dan pasang dependensi dengan `pip install -r requirements.txt` mengikuti langkah di `README.md`.
+     - Jalankan `python -m pytest -q` di lingkungan bersih tersebut dan catat hasil serta durasinya.
+     - Verifikasi `app.py` dapat start bersih (`streamlit run app.py --server.headless true` atau `AppTest` di venv bersih) tanpa error import atau aset hilang.
+     - Hapus folder temporer setelah uji selesai agar tidak meninggalkan sampah.
+  3. JANGAN mengubah kode aplikasi di `src/` maupun `app.py`.
+
+  BATASAN
+  - JANGAN pernah membaca, mencetak, atau meng-commit `.env` maupun API key asli.
+  - JANGAN menuliskan fitur, tautan, atau alat LLM yang tidak benar-benar ada di repositori.
+  - Pastikan seluruh path gambar & tautan internal di `README.md` valid dan ada di repo.
+
+  FORMAT OUTPUT
+  1) Ringkasan perubahan per seksi di `README.md`.
+  2) Bukti hasil uji clone bersih langkah demi langkah (`clone` → `venv` → `pip install` → `pytest -q` → verifikasi `app.py`), siap untuk entri `PROMPT_LOG.md` dan buka PR `Closes #21` (reviewer: Naufal & Berwyn).
+  ```
+- **Ringkasan respons:** LLM memverifikasi seluruh file pada `origin/main` (`d587e98`, termasuk `docs/presentasi.pdf` dan 13 screenshot `docs/screenshots/`) serta menghitung sebaran aktual alat LLM di `PROMPT_LOG.md`, lalu memfinalisasi `README.md` (menghapus banner M2, mencantumkan live URL `https://kora-data-cleaner.streamlit.app`, melengkapi `## Fitur`, `## Tangkapan Layar`, `## Alat LLM yang Digunakan`, dan `## Dokumen Proyek` dengan `18/18` tautan internal valid). Selanjutnya dijalankan uji clone bersih penuh di `%TEMP%`: `git clone` (`4,18s`) → `python -m venv .venv` (`14,29s`) → `pip install -r requirements.txt` (`114,96s`) → `python -m pytest -q` (`298 passed` dalam `10,52s`) → verifikasi start `app.py` via `AppTest` (`0` exception), lalu folder temporer dihapus bersih.
+- **Hasil:** Berhasil
+- **Analisis error (jika ada):** tidak ada; seluruh 18 tautan internal valid dan uji clone bersih lulus 100% pada percobaan pertama tanpa mengubah `src/` maupun `app.py`.
+- **Modifikasi manual:** tidak ada
+- **Tindak lanjut:** commit `PROMPT_LOG.md`, push branch `docs/marsha-readme-final`, dan buka PR final `Closes #21` (reviewer: Naufal & Berwyn).
+- **Commit terkait:** `0180c59` docs(readme): finalize README with features, screenshots, LLM tools, and live URL (#21)
