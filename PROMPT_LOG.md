@@ -70,7 +70,7 @@ Hanya pasangan yang memang tercatat di log. Rencana proyek (bagian 9.3) meminta 
 | 37 | 30 Nov 2026 | Berwyn | Claude (Opus 5.5) | Tombol "Terapkan" pada tiap saran Kora AI & route OpenRouter di `src/llm_suggest.py` (#25) | [lihat #37](#entri-37) | Saran LLM diterapkan lewat `History.apply` (masuk log, bisa Undo & diekspor; batas outlier dihitung ulang IQR); `LLM_PROVIDER` = `google`/`openrouter`, bug `LLM_MODEL` kosong diperbaiki; `221` pytest & `AppTest` lulus | Berhasil | Uji dengan key asli, sertakan di PR `llm_suggest` (`Closes #25`) |
 | 38 | 30 Nov 2026 | Berwyn | Claude (Opus 5.5) | Memperbaiki temuan review PR #56 (batas NaN, kolom/parameter null, kolom bernama angka, banner lama) | [lihat #38](#entri-38) | Normalisasi `kolom`/`parameter` null di `validate_suggestions`, `SYSTEM_PROMPT` menyebut `"(semua)"`, guard batas tak terhingga & reset banner di `app.py`, 11 tes regresi; `232` pytest & `AppTest` lulus | Berhasil | Push & minta review ulang Marshaniswah |
 | 39 | 30 Nov 2026 | Berwyn | Claude (Opus 5.5) | Ringkasan teknik & pasangan sebelum/sesudah di atas PROMPT_LOG (#20) | [lihat #39](#entri-39) | Tabel 10 teknik dari Entri 1–38 dan 5 pasangan sebelum/sesudah yang tercatat, plus 1 baris BELUM ADA (constraint loader) | Berhasil | PR `Closes #20` |
-| 40 | 29 Nov 2026 | Naufal | Gemini 4 Neon | Membuat dataset kotor kecil `dirty_sales_id.csv` (#4), `data/README.md`, & tes pengunci | [lihat #40](#entri-40) | CSV 300 baris (`;`, desimal `,`, 5 duplikat, 3 outlier IQR, 4 format tanggal, tipe campur `13` gagal) + `data/README.md` + 2 tes (`234/234` total lulus) | Berhasil | Commit `PROMPT_LOG.md`, push & buka PR `#4` |
+| 40 | 1 Des 2026 | Naufal | Gemini 4 Neon | Membuat dataset kotor kecil `dirty_sales_id.csv` (#4), `data/README.md`, & tes pengunci | [lihat #40](#entri-40) | CSV 300 baris (`;`, desimal `,`, 5 duplikat, 3 outlier IQR, 4 format tanggal, tipe campur `13` gagal) + `data/README.md` + 2 tes (`234/234` total lulus) | Berhasil | Commit `PROMPT_LOG.md`, push & buka PR `#4` |
 | 41 | 1 Des 2026 | Naufal | Gemini 4 Neon | Generator dataset kotor 50.000 baris (`scripts/generate_dirty_data.py`), dataset publik `titanic.csv`, & tes (#15) | [lihat #41](#entri-41) | Generator deterministik 50k (`~0,43` dtk, di-ignore git), benchmark load+profile+outlier `~1,08` dtk, `titanic.csv` (`891×15`), `data/README.md`, & 5 tes (`239/239` lulus) | Berhasil | Commit `PROMPT_LOG.md`, push `feat/naufal-generator-50k`, buka PR `#15` |
 
 ## Detail
@@ -1526,10 +1526,10 @@ Hanya pasangan yang memang tercatat di log. Rencana proyek (bagian 9.3) meminta 
 - **Commit terkait:** `e535377` docs: add technique summary and before/after pairs to PROMPT_LOG (#20)
 
 ### Entri 40
-- **Tanggal:** 29 Nov 2026, 16.44 WIB
+- **Tanggal:** 1 Des 2026, 00.59 WIB
 - **Anggota:** Naufal
 - **Alat LLM:** Gemini 4 Neon
-- **Teknik:** Context setting, Constraint prompting, Few-shot prompting
+- **Teknik:** Context setting, Chain of thought (langkah demi langkah)
 - **Tujuan prompt:** Merancang dan membangkitkan dataset kotor kecil buatan kelompok `data/sample/dirty_sales_id.csv` (#4), mendokumentasikan kekotoran tertanam di `data/README.md`, dan menguncinya dengan unit test `tests/test_dataset_sample.py`
 - **Prompt lengkap:**
   ```
