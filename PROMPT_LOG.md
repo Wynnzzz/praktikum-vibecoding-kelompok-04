@@ -77,6 +77,7 @@ Hanya pasangan yang memang tercatat di log. Rencana proyek (bagian 9.3) meminta 
 | 44 | 1 Des 2026 | Berwyn | Claude (Opus 5.5) | Menindaklanjuti PR #63 (saran UX Naufal, nomor entri) & 2 temuan uji silang `handle_outliers` dari PR #62 | [lihat #44](#entri-44) | Caption "bertahap" & label model di UI, `model_aktif()`, `handle_outliers` menolak kolom boolean & batas `NaN`, Entri 42 → 43; 17 tes baru, `277` pytest & `AppTest` lulus | Berhasil | Push ke `fix/berwyn-llm-domain-rules` (PR #63) |
 | 45 | 1 Des 2026 | Marshaniswah | Gemini 4 Neon | Memperbaiki bug Undo menghapus sisa saran Kora AI di `app.py` (#58) | [lihat #45](#entri-45) | Menambahkan `ai_suggestion_stack` (snapshot deep copy per langkah) + helper `_pulihkan_saran_setelah_undo` (jaga field `model`, perbarui `notice`, tanpa panggil LLM ulang) + 4 tes unit/`AppTest` regresi (`295/295` pytest lulus) | Berhasil | Push `fix/marsha-undo-keep-ai`, buka PR `Closes #58` (reviewer: Naufal & Berwyn) |
 | 46 | 1 Des 2026 | Naufal | Gemini 4 Carbon / Neon | Merencanakan & menjalankan verifikasi otomatis `T01–T24`, menyusun `TESTING.md` + `scripts/run_qa_t01_t24.py`, dan melengkapi `README.md` (#18) | [lihat #46](#entri-46) | Skrip `scripts/run_qa_t01_t24.py` (`24/24` lulus, `50k` `17,54` dtk, `0` secret), `TESTING.md` (`295` pytest + `T01–T24` + `B01–B06`), update seksi *Pengujian* & *Dataset* `README.md`, plus cek manual browser | Berhasil | Commit `PROMPT_LOG.md` & update manual browser, push `docs/naufal-testing`, buka PR `Closes #18` |
+| 47 | 1 Des 2026 | Marshaniswah | Gemini 4 Neon | Audit kesiapan deploy Linux (Streamlit Community Cloud), jembatan aman `st.secrets` → `os.environ` di `app.py`, & panduan deployment (#26) | [lihat #47](#entri-47) | Audit path/aset/dependensi/`.gitignore` lolos; menambahkan `_sinkronkan_secrets_llm()` di `app.py` (whitelist 3 kunci LLM, dukung top-level & `[llm]`, aman tanpa `secrets.toml`) + 3 unit test (`298/298` pytest lulus) & panduan klik-demi-klik | Berhasil | Push `feat/marsha-deploy-cloud`, buka PR (`Part of #26`), lalu deploy & smoke test URL live di Streamlit Community Cloud |
 
 ## Detail
 
@@ -1792,3 +1793,49 @@ Hanya pasangan yang memang tercatat di log. Rencana proyek (bagian 9.3) meminta 
 - **Modifikasi manual:** Naufal menjalankan sendiri skrip uji otomatis, `pytest -q`, dan seluruh 5 skenario uji manual fisik di browser (`http://localhost:8501`).
 - **Tindak lanjut:** commit `PROMPT_LOG.md` & catatan hasil uji manual di `TESTING.md`, push `docs/naufal-testing`, buka PR `Closes #18` (reviewer: Berwyn & Marshaniswah), lalu lanjut Issue `#23` (`docs/screenshots/`).
 - **Commit terkait:** `0af55d2` docs(testing): add TESTING.md (T01-T24, bug log), QA script, and update README (#18)
+
+### Entri 47
+- **Tanggal:** 1 Des 2026, 15.52 WIB
+- **Anggota:** Marshaniswah
+- **Alat LLM:** Gemini 4 Neon
+- **Teknik:** Role prompting, Context setting, Chain of thought (langkah demi langkah), Constraint prompting, Output formatting
+- **Tujuan prompt:** Mengaudit kesiapan deployment Streamlit Community Cloud pada Linux (`#26`), memastikan konfigurasi `st.secrets` terbaca aman oleh `src/llm_suggest.py` tanpa mengimpor `streamlit` di `src/`, dan menyusun panduan deploy + checklist smoke test
+- **Prompt lengkap:**
+  ```
+  Kamu adalah DevOps & Streamlit deployment engineer yang teliti pada keamanan secret, kompatibilitas lintas OS (Windows → Linux), dan verifikasi aplikasi produksi.
+
+  KONTEKS
+  Repositori praktikum-vibecoding-kelompok-04 (Topik 3: Asisten Pembersihan Data — Kelompok 04) menggunakan Python 3.12, Streamlit 1.67.0, pandas 3.1.1, numpy 2.5.5, openpyxl 3.1.5, python-dotenv 1.2.4, dan google-genai 3.6.1 dengan entry point `app.py` dan tema di `.streamlit/config.toml`.
+  Saya akan mengerjakan Issue #26: `[opsional] Deployment ke Streamlit Community Cloud — Marshaniswah`.
+  Aturan penting: secret (API key) wajib disimpan di dashboard Streamlit Community Cloud (BUKAN di repositori), dan fitur Kora AI harus tetap aman (fallback lokal bila secret tidak dipasang).
+
+  TUGAS (ISSUE #26 — AUDIT KESIAPAN & DEPLOYMENT STREAMLIT COMMUNITY CLOUD)
+  Kerjakan langkah demi langkah:
+  1. Audit kesiapan deployment Linux (Streamlit Community Cloud) pada branch terbaru dari `main`:
+     - Periksa `app.py`, `.streamlit/config.toml`, `assets/`, dan `requirements.txt` untuk memastikan tidak ada path khusus Windows (`\`), tidak ada dependensi OS khusus, dan seluruh aset (`assets/maskot_*.jpg`) dimuat lewat path relatif (`Path(__file__).resolve().parent`).
+     - Periksa mekanisme pembacaan konfigurasi LLM (`LLM_PROVIDER`, `LLM_API_KEY`, `LLM_MODEL`) di `app.py` dan `src/llm_suggest.py`: pastikan secret yang dimasukkan lewat dashboard Streamlit Community Cloud (`st.secrets`) terbaca aman oleh `os.getenv` tanpa mengubah kontrak `src/` (jangan impor `streamlit` di `src/`). Jika diperlukan jembatan ringan `st.secrets` → `os.environ` di `app.py`, buat secara aman (tidak menimpa variabel yang sudah ada, tidak gagal bila `secrets.toml` lokal tidak ada, dan tidak pernah mencetak nilai secret).
+     - Pastikan tidak ada file sensitif (`.env`, `.streamlit/secrets.toml`) yang ter-track di git dan keduanya tercantum di `.gitignore`.
+  2. Jika ada perbaikan kesiapan deploy yang memang diperlukan (mis. `.gitignore` untuk `.streamlit/secrets.toml` atau sinkronisasi aman `st.secrets` di `app.py`), buat pada branch baru `feat/marsha-deploy-cloud` dari `main`, tambahkan unit test secukupnya, dan jalankan `python -m pytest -q` hingga 100% lulus. Jika tidak ada kode yang perlu diubah, jelaskan buktinya secara ringkas.
+  3. Berikan panduan konfigurasi Streamlit Community Cloud yang siap langsung saya klik:
+     - Repository, branch (`main`), main file (`app.py`), versi Python (`3.12`).
+     - Template TOML untuk menu *Settings → Secrets* (dengan placeholder aman, bukan key asli, dan `LLM_MODEL = "gemini-3.5-flash-lite"`).
+     - Checklist uji asap (*smoke test*) di URL live setelah build selesai (unggah `dirty_sales_id.csv`, cek laporan & visualisasi Kora, terapkan 1 aksi + Undo, uji tombol Kora AI, unduh CSV).
+  4. Setelah saya memberikan URL live hasil deploy, bantu dokumentasikan hasilnya (komentar verifikasi & penutupan Issue #26, serta entri `PROMPT_LOG.md`).
+
+  BATASAN
+  - JANGAN pernah mencetak, membaca isi, atau meng-commit `.env` maupun API key asli ke chat, kode, log, atau repositori.
+  - JANGAN mengubah file di `src/` (`src/` wajib bebas dari impor `streamlit`).
+  - JANGAN menambah library baru ke `requirements.txt` tanpa alasan kuat.
+  - Pastikan `python -m pytest -q` tetap lulus 100%.
+
+  FORMAT OUTPUT
+  1) Tabel hasil audit kesiapan deploy (Path/Aset, Dependensi, Secrets & `.gitignore`, Kompatibilitas `st.secrets`).
+  2) Ringkasan perubahan kode/konfigurasi + hasil `pytest` (jika ada perubahan), atau konfirmasi siap deploy langsung.
+  3) Panduan klik-demi-klik Streamlit Community Cloud + template TOML Secrets + checklist smoke test URL live.
+  ```
+- **Ringkasan respons:** LLM mengaudit `origin/main` (`e1a90e8`): path aset relatif lintas OS, 0 impor `streamlit` di `src/`, `.env` & `.streamlit/secrets.toml` sudah di `.gitignore`. Ditemukan celah bahwa `Secrets._parse()` di Streamlit 1.67.0 bersifat *lazy* dan tidak mengekspor blok `[llm]` ke `os.environ`. LLM menambahkan helper `_sinkronkan_secrets_llm()` di `app.py` (whitelist 3 kunci LLM, mendukung top-level & blok `[llm]`, tidak menimpa `os.environ`, aman tanpa `secrets.toml`) beserta 3 unit test di `tests/test_app_saran_ai.py` (`298 passed` dalam `15,05s`) serta panduan klik-demi-klik Streamlit Community Cloud + template TOML Secrets + checklist smoke test.
+- **Hasil:** Berhasil
+- **Analisis error (jika ada):** tidak ada; seluruh 298 tes lulus tanpa menyentuh `src/` maupun `requirements.txt`.
+- **Modifikasi manual:** tidak ada
+- **Tindak lanjut:** commit `PROMPT_LOG.md`, push branch `feat/marsha-deploy-cloud`, buka PR ke `main` (`Part of #26`), lalu lakukan deployment dan smoke test URL live di Streamlit Community Cloud.
+- **Commit terkait:** `ec2d33e` feat(deploy): sync Streamlit Cloud st.secrets to env for LLM config (#26)
