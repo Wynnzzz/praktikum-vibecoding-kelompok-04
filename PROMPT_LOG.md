@@ -72,7 +72,8 @@ Hanya pasangan yang memang tercatat di log. Rencana proyek (bagian 9.3) meminta 
 | 39 | 30 Nov 2026 | Berwyn | Claude (Opus 5.5) | Ringkasan teknik & pasangan sebelum/sesudah di atas PROMPT_LOG (#20) | [lihat #39](#entri-39) | Tabel 10 teknik dari Entri 1–38 dan 5 pasangan sebelum/sesudah yang tercatat, plus 1 baris BELUM ADA (constraint loader) | Berhasil | PR `Closes #20` |
 | 40 | 1 Des 2026 | Naufal | Gemini 4 Neon | Membuat dataset kotor kecil `dirty_sales_id.csv` (#4), `data/README.md`, & tes pengunci | [lihat #40](#entri-40) | CSV 300 baris (`;`, desimal `,`, 5 duplikat, 3 outlier IQR, 4 format tanggal, tipe campur `13` gagal) + `data/README.md` + 2 tes (`234/234` total lulus) | Berhasil | Commit `PROMPT_LOG.md`, push & buka PR `#4` |
 | 41 | 1 Des 2026 | Naufal | Gemini 4 Neon | Generator dataset kotor 50.000 baris (`scripts/generate_dirty_data.py`), dataset publik `titanic.csv`, & tes (#15) | [lihat #41](#entri-41) | Generator deterministik 50k (`~0,43` dtk, di-ignore git), benchmark load+profile+outlier `~1,08` dtk, `titanic.csv` (`891×15`), `data/README.md`, & 5 tes (`239/239` lulus) | Berhasil | Commit `PROMPT_LOG.md`, push `feat/naufal-generator-50k`, buka PR `#15` |
-| 43 | 1 Des 2026 | Berwyn | Claude (Opus 5.5) | Memperbaiki saran Kora AI yang tidak tepat (`standardize_text` tak muncul, `impute(mode)` pada tanggal/nama, `cap` pada outlier >10%) | [lihat #43](#entri-43) | 5 metrik teks baru di `build_summary`, aturan domain di `SYSTEM_PROMPT`, penjagaan kode `_terapkan_aturan_domain` + logging, 23 tes baru; `255` pytest lulus | Berhasil | PR ke `main` dari `fix/berwyn-llm-domain-rules` |
+| 43 | 1 Des 2026 | Berwyn | Claude (Opus 5.5) | Memperbaiki saran Kora AI yang tidak tepat (`standardize_text` tak muncul, `impute(mode)` pada tanggal/nama, `cap` pada outlier >10%) | [lihat #43](#entri-43) | 5 metrik teks baru di `build_summary`, aturan domain di `SYSTEM_PROMPT`, penjagaan kode `_terapkan_aturan_domain` + logging, 21 tes baru; `255` pytest lulus | Berhasil | PR ke `main` dari `fix/berwyn-llm-domain-rules` |
+| 44 | 1 Des 2026 | Berwyn | Claude (Opus 5.5) | Menindaklanjuti PR #63 (saran UX Naufal, nomor entri) & 2 temuan uji silang `handle_outliers` dari PR #62 | [lihat #44](#entri-44) | Caption "bertahap" & label model di UI, `model_aktif()`, `handle_outliers` menolak kolom boolean & batas `NaN`, Entri 42 → 43; 17 tes baru, `277` pytest & `AppTest` lulus | Berhasil | Push ke `fix/berwyn-llm-domain-rules` (PR #63) |
 
 ## Detail
 
@@ -1658,7 +1659,7 @@ Hanya pasangan yang memang tercatat di log. Rencana proyek (bagian 9.3) meminta 
     - Fungsi privat `_terapkan_aturan_domain` dipanggil di dalam `get_suggestions` dan mencatat saran yang dibuang dengan `logger.info`; signature publik tidak berubah.
   - Iterasi 2: metrik `kolom_identitas` dari nama kolom (kata utuh seperti `nama`, `id`, `pelanggan`, `email`), dipakai di `SYSTEM_PROMPT` dan penjagaan kode.
 - **Hasil:** Berhasil.
-  - `python -m pytest`: 255 passed (23 tes baru).
+  - `python -m pytest`: 255 passed (21 tes baru).
   - 6 saran dari laporan penguji diuji ulang lewat penjagaan kode: `impute(mode)` pada `tanggal` dan `nama_pelanggan` serta `cap` pada `harga_satuan` dibuang; `impute(mode)` pada `kota`/`kategori` dan `cap` pada `jumlah` dipertahankan.
   - Pada `dirty_sales_id.csv`, `nama_pelanggan` (12/12) dan `produk` (10/10) kini terdeteksi kotor lewat `pct_dirty_whitespace` (58,6 dan 47,5) dan `case_inconsistent`.
 - **Analisis error (jika ada):**
@@ -1667,3 +1668,27 @@ Hanya pasangan yang memang tercatat di log. Rencana proyek (bagian 9.3) meminta 
 - **Modifikasi manual:** tidak ada
 - **Tindak lanjut:** commit ke `fix/berwyn-llm-domain-rules`, buka PR ke `main`, uji ulang tombol "Minta Rekomendasi Pembersihan AI" dengan API key. Catatan: `case_inconsistent` juga true pada `total_bayar` (berisi teks seperti `abc` dan `Rp 50.000`), dan kata `nama` ikut menandai kolom seperti `nama_produk`.
 - **Commit terkait:** `dca6d59` fix: domain rules for AI cleaning suggestions (text metrics, prompt rules, code guard)
+
+### Entri 44
+- **Tanggal:** 1 Des 2026
+- **Anggota:** Berwyn Izzut Taghyir
+- **Alat LLM:** Claude (Claude Code, model Opus 5.5)
+- **Teknik:** Iterative refinement berbasis review (LLM membaca komentar PR, memverifikasi temuan, lalu memperbaikinya)
+- **Tujuan prompt:** menindaklanjuti komentar Naufal di PR #63 (2 caption UX dan penyesuaian nomor entri PROMPT_LOG) sekaligus memperbaiki 2 temuan kontrak `handle_outliers` dari uji silang Naufal di PR #62
+- **Prompt lengkap:**
+  ```
+  biarin aja deh, sekarang perbaiki yang diminta di PR #63 dan perbaiki juga masalah tadi yg belum dibenerin
+  ```
+- **Ringkasan respons:**
+  - Menggabungkan `main` ke branch PR #63 dan menyelesaikan konflik `PROMPT_LOG.md`: entri saya diubah dari 42 menjadi **43**, karena 41 sudah di-merge (PR #61) dan 42 dipakai Naufal (PR #62).
+  - `app.py`: caption "Rekomendasi AI disusun bertahap ..." di samping tombol, dan caption "Model yang digunakan saat ini: `provider / model`" di bawah hasil saran LLM (tidak tampil pada fallback lokal). Kunci `model` juga diteruskan oleh `_minta_rekomendasi_ai`.
+  - `src/llm_suggest.py`: fungsi publik baru `model_aktif()` (tanpa API key), dan `suggest_cleaning` menambah kunci `model` pada hasilnya.
+  - `src/cleaner.py`: `handle_outliers` kini menolak kolom `bool`/`boolean` dengan `ValueError` (sebelumnya `TypeError` dari pandas), serta menolak batas `NaN`/`None` (sebelumnya `cap`/`remove` diam-diam tidak mengubah apa pun). Batas `±inf` tetap boleh.
+  - 17 tes baru di `tests/test_cleaner.py`, `tests/test_llm_suggest.py`, dan `tests/test_app_saran_ai.py`.
+- **Hasil:** Berhasil.
+  - `python -m pytest`: 277 passed.
+  - `AppTest` (LLM di-mock): caption bertahap tampil, caption model menampilkan `google / gemini-2.5-flash` setelah tombol ditekan, dan tidak tampil pada mode fallback.
+- **Analisis error (jika ada):** percobaan `AppTest` pertama tidak menampilkan label model karena `_minta_rekomendasi_ai` di `app.py` menyusun ulang hasil hanya dengan kunci yang sudah dikenal, sehingga kunci `model` terbuang. Diperbaiki dengan meneruskan kunci tersebut.
+- **Modifikasi manual:** tidak ada
+- **Tindak lanjut:** commit merge `main`, lalu commit perbaikan ini dan push ke PR #63. Setelah PR #63 masuk, tes boolean di PR #62 bisa dipersempit menjadi `pytest.raises(ValueError)`.
+- **Commit terkait:** _(isi setelah commit)_

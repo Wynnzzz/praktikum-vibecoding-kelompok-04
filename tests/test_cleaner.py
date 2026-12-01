@@ -478,3 +478,33 @@ def test_convert_type_datetime_kolom_numerik_tidak_jadi_1970():
     hasil, n_gagal = convert_type(df, "t", "datetime")
     assert hasil["t"].tolist() == [pd.Timestamp("2026-11-27"), pd.Timestamp("2026-11-28")]
     assert n_gagal == 0
+
+
+# --- handle_outliers: kolom boolean & batas kosong (temuan uji silang #19, PR #62) ---
+
+
+@pytest.mark.parametrize("dtype", ["bool", "boolean"])
+@pytest.mark.parametrize("action", ["cap", "remove"])
+def test_handle_outliers_kolom_boolean_ditolak(dtype, action):
+    nilai = [True, False, True] if dtype == "bool" else [True, False, None]
+    df = pd.DataFrame({"flag": pd.Series(nilai, dtype=dtype)})
+    with pytest.raises(ValueError, match="bukan numerik"):
+        handle_outliers(df, "flag", 0.2, 0.8, action)
+
+
+@pytest.mark.parametrize("action", ["cap", "remove"])
+@pytest.mark.parametrize(
+    "lower, upper", [(np.nan, np.nan), (np.nan, 10.0), (0.0, np.nan), (None, 10.0)]
+)
+def test_handle_outliers_batas_kosong_ditolak(action, lower, upper):
+    df = pd.DataFrame({"x": [1.0, 2.0, 500.0, np.nan]})
+    with pytest.raises(ValueError, match="kosong"):
+        handle_outliers(df, "x", lower, upper, action)
+
+
+@pytest.mark.parametrize("action", ["cap", "remove"])
+def test_handle_outliers_batas_tak_terhingga_tetap_boleh(action):
+    """-inf/+inf berarti 'tanpa batas' di satu sisi, berbeda dengan NaN."""
+    df = pd.DataFrame({"x": [1.0, 2.0, 500.0]})
+    hasil = handle_outliers(df, "x", -np.inf, 100.0, action)
+    assert hasil["x"].max() <= 100.0

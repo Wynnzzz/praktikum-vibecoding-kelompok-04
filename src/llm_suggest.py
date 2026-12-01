@@ -397,12 +397,28 @@ def _call_openrouter(system: str, user: str, api_key: str) -> str:
 _PROVIDER = {"google": _call_google, "openrouter": _call_openrouter}
 
 
+def _provider() -> str:
+    """Nama provider dari ``LLM_PROVIDER``; kosong berarti ``google``."""
+    return os.getenv("LLM_PROVIDER", "").strip().lower() or "google"
+
+
+def model_aktif() -> str | None:
+    """Label ``provider / model`` yang dipakai saat ini, untuk ditampilkan di UI.
+
+    None bila provider tidak dikenal. Tidak memuat API key.
+    """
+    provider = _provider()
+    if provider not in _PROVIDER:
+        return None
+    return f"{provider} / {_model(provider)}"
+
+
 def _call_llm(system: str, user: str) -> str:
     """Memanggil LLM sesuai ``LLM_PROVIDER`` (google | openrouter) dan mengembalikan teks."""
     api_key = os.getenv("LLM_API_KEY")
     if not api_key:
         raise LLMUnavailable("Fitur saran nonaktif: LLM_API_KEY belum diatur")
-    provider = os.getenv("LLM_PROVIDER", "").strip().lower() or "google"
+    provider = _provider()
     if provider not in _PROVIDER:
         raise LLMUnavailable(
             f"LLM_PROVIDER '{provider}' tidak dikenal; pilih: google atau openrouter."
@@ -584,8 +600,9 @@ def suggest_cleaning(
     (±inf sudah terhitung di ``n_outliers`` lewat ``detect_outliers``).
 
     Returns:
-        ``{"source": "llm", "summary", "suggestions", "notice"}``; setiap saran
-        berisi ``kolom``, ``aksi``, ``parameter``, ``rekomendasi``, ``alasan``.
+        ``{"source": "llm", "summary", "suggestions", "notice", "model"}``; setiap
+        saran berisi ``kolom``, ``aksi``, ``parameter``, ``rekomendasi``, ``alasan``.
+        ``model`` berisi label ``provider / model`` (lihat ``model_aktif``).
 
     Raises:
         LLMUnavailable: API key belum diatur, gagal terhubung, atau respons rusak.
@@ -605,4 +622,10 @@ def suggest_cleaning(
         )
     else:
         ringkasan = "Kora AI tidak menemukan masalah yang perlu dibersihkan."
-    return {"source": "llm", "summary": ringkasan, "suggestions": saran, "notice": None}
+    return {
+        "source": "llm",
+        "summary": ringkasan,
+        "suggestions": saran,
+        "notice": None,
+        "model": model_aktif(),
+    }

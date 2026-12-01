@@ -141,7 +141,8 @@ def handle_outliers(
 
     Raises:
         KeyError: Kolom tidak ada di DataFrame.
-        ValueError: Aksi tidak dikenal, kolom bukan numerik, atau
+        ValueError: Aksi tidak dikenal, kolom bukan numerik (termasuk
+            ``bool``/``boolean``), batas kosong (``NaN``/``None``), atau
             ``lower`` lebih besar dari ``upper``.
     """
     if col not in df.columns:
@@ -151,8 +152,17 @@ def handle_outliers(
             f"Aksi '{action}' tidak dikenal, pilih salah satu: "
             + ", ".join(AKSI_OUTLIER)
         )
-    if not is_numeric_dtype(df[col]):
+    if not is_numeric_dtype(df[col]) or is_bool_dtype(df[col]):
+        # bool lolos is_numeric_dtype, tetapi outlier tidak bermakna untuk True/False
+        # (selaras dengan impute mean/median dan profiler.detect_outliers).
         raise ValueError(f"Kolom '{col}' bukan numerik, outlier tidak bisa ditangani")
+    if pd.isna(lower) or pd.isna(upper):
+        # Perbandingan dengan NaN selalu False, jadi tanpa ini cap/remove diam-diam
+        # tidak mengubah apa pun (mis. batas IQR dari kolom yang seluruhnya kosong).
+        raise ValueError(
+            f"Batas outlier kolom '{col}' kosong (lower={lower}, upper={upper}); "
+            "hitung ulang batasnya dari data yang berisi angka"
+        )
     if lower > upper:
         raise ValueError(
             f"Batas bawah ({lower}) lebih besar dari batas atas ({upper})"

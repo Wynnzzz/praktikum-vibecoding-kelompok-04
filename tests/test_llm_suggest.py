@@ -631,3 +631,26 @@ def test_get_suggestions_buang_impute_mode_nama_walau_rasio_unik_rendah(monkeypa
 
 def test_system_prompt_menyebut_kolom_identitas():
     assert "kolom_identitas true" in llm_suggest.SYSTEM_PROMPT
+
+
+# --- label model untuk UI (saran UX Naufal di PR #63) -------------------------
+
+
+def test_model_aktif_default_dan_override(monkeypatch):
+    monkeypatch.delenv("LLM_PROVIDER", raising=False)
+    monkeypatch.delenv("LLM_MODEL", raising=False)
+    assert llm_suggest.model_aktif() == "google / gemini-2.5-flash"
+    monkeypatch.setenv("LLM_PROVIDER", "openrouter")
+    monkeypatch.setenv("LLM_MODEL", "x/model-uji")
+    assert llm_suggest.model_aktif() == "openrouter / x/model-uji"
+    monkeypatch.setenv("LLM_PROVIDER", "asing")
+    assert llm_suggest.model_aktif() is None
+
+
+def test_suggest_cleaning_menyertakan_label_model(monkeypatch, df_contoh):
+    monkeypatch.delenv("LLM_PROVIDER", raising=False)
+    monkeypatch.setenv("LLM_MODEL", "model-uji")
+    _mock_llm(monkeypatch)
+    hasil = llm_suggest.suggest_cleaning(_profil_app(df_contoh), n_rows=5, n_duplicates=0)
+    assert hasil["model"] == "google / model-uji"
+    assert "kunci-uji" not in hasil["model"]
