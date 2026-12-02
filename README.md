@@ -9,11 +9,11 @@ Proyek ini dikerjakan untuk **Praktikum Vibe Coding dan Prompt Engineering** (To
 
 ## Anggota dan Peran
 
-| Nama | Peran | Kontribusi & Modul Utama |
-|---|---|---|
-| **Marshaniswah** | Product Owner & Integrator | `SPEC.md`, `requirements.txt`, `app.py` (integrasi penuh, tema & visualisasi Kora SVG, slot AI, fix Undo `#58`, sinkronisasi `st.secrets` `#26`), `src/loader.py`, `src/history.py`, uji silang `profiler`/`compare`, slide presentasi (`docs/presentasi.pdf`), `README.md`, & deployment Streamlit Cloud |
-| **Berwyn Izzut Taghyir** | Prompt Engineer | `src/cleaner.py` (5 fungsi pembersihan murni + self-review), `src/llm_suggest.py` (Google AI Studio / OpenRouter + aturan domain), uji silang `loader.py`, ringkasan & kurasi `PROMPT_LOG.md` (`#20`), & review PR |
-| **Naufal** | Reviewer & Tester | `src/profiler.py`, `src/compare.py`, dataset uji (`dirty_sales_id.csv`, `titanic.csv`), generator 50.000 baris (`scripts/generate_dirty_data.py`), `tests/conftest.py`, uji silang `cleaner.py`, `TESTING.md` + `scripts/run_qa_t01_t24.py` (`#18`), `docs/screenshots/` & audit rahasia (`#23`) |
+| Nama | NIM | Peran | Kontribusi & Modul Utama |
+|---|---|---|---|
+| **Marshaniswah Syamsul** | `28426001` | Product Owner & Integrator | `SPEC.md`, `requirements.txt`, `app.py` (integrasi penuh, tema & visualisasi Kora SVG, slot AI, fix Undo `#58`, sinkronisasi `st.secrets` `#26`), `src/loader.py`, `src/history.py`, uji silang `profiler`/`compare`, slide presentasi (`docs/presentasi.pdf`), `README.md`, & deployment Streamlit Cloud |
+| **Berwyn Izzut Taghyir** | `28426003` | Prompt Engineer | `src/cleaner.py` (5 fungsi pembersihan murni + self-review), `src/llm_suggest.py` (Google AI Studio / OpenRouter + aturan domain), `src/date_formats.py` (`#24`), uji silang `loader.py`, ringkasan & kurasi `PROMPT_LOG.md` (`#20`), & review PR |
+| **Muhammad Naufal Izza Fikry** | `28426013` | Reviewer & Tester | `src/profiler.py`, `src/compare.py`, dataset uji (`dirty_sales_id.csv`, `titanic.csv`), generator 50.000 baris (`scripts/generate_dirty_data.py`), `tests/conftest.py`, uji silang `cleaner.py`, `TESTING.md` + `scripts/run_qa_t01_t24.py` (`#18`), `docs/screenshots/` & audit rahasia (`#23`) |
 
 ## Fitur
 
